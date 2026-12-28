@@ -11,7 +11,11 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel] # GitHub often runs out of the first kind
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
       run:
@@ -54,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wobblets-ios
+          name: wobblets-${{ matrix.os }}
           path: |
             alphabet-learn/shots
             alphabet-learn/dist/wobblets-abc.ipa

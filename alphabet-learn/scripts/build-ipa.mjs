@@ -15,12 +15,13 @@ const src = join(root, 'ios'), work = join(root, 'build', 'ios'), dist = join(ro
 const fail = (msg) => { console.error(`\n${msg}`); process.exit(1); };
 const OLDEST = '14.0'; // keep in step with MinimumOSVersion in Info.plist
 const sim = process.argv.includes('--simulator') ? '-simulator' : '';
+const intel = sim && (process.env.SIM_ARCH || process.arch) === 'x64'; // the simulator runs the Mac's own kind of code
 
 const zig = [[process.env.ZIG], ['zig'], ['python', '-m', 'ziglang'], ['python3', '-m', 'ziglang'], ['py', '-m', 'ziglang']]
   .find((c) => c[0] && spawnSync(c[0], [...c.slice(1), 'version']).status === 0);
 if (!zig) fail('Zig not found. Install it with:  pip install ziglang==0.16.0   (or set ZIG to its path)');
 function cc(args) {
-  const r = spawnSync(zig[0], [...zig.slice(1), 'cc', '-target', `aarch64-ios.${OLDEST}${sim}`, ...args], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(zig[0], [...zig.slice(1), 'cc', '-target', `${intel ? 'x86_64' : 'aarch64'}-ios.${OLDEST}${sim}`, ...args], { cwd: root, encoding: 'utf8' });
   if (r.error || r.status !== 0) fail(`zig cc ${args.join(' ')}\n${r.error || ''}${r.stdout || ''}${r.stderr || ''}`);
 }
 
@@ -33,7 +34,7 @@ mkdirSync(dist, { recursive: true });
 const libs = {
   'usr/lib/libSystem.tbd': ['/usr/lib/libSystem.B.dylib', 'dyld_stub_binder'],
   'usr/lib/libobjc.tbd': ['/usr/lib/libobjc.A.dylib', `__objc_empty_cache _objc_alloc _objc_alloc_init _objc_autoreleasePoolPop
-    _objc_autoreleasePoolPush _objc_lookUpClass _objc_msgSend _objc_msgSendSuper2 _objc_release _objc_retain
+    _objc_autoreleasePoolPush _objc_lookUpClass _objc_msgSend _objc_msgSend_stret _objc_msgSendSuper2 _objc_release _objc_retain
     _objc_retainAutoreleasedReturnValue _objc_storeStrong _objc_unsafeClaimAutoreleasedReturnValue`, 'NSObject'],
 };
 const frameworks = {
@@ -50,10 +51,10 @@ for (const [file, [installed, symbols = '', classes = '']] of Object.entries(lib
   mkdirSync(dirname(join(sdk, file)), { recursive: true });
   writeFileSync(join(sdk, file), `--- !tapi-tbd
 tbd-version:     4
-targets:         [ arm64-ios${sim} ]
+targets:         [ ${intel ? 'x86_64' : 'arm64'}-ios${sim} ]
 install-name:    '${installed}'
 exports:
-  - targets:         [ arm64-ios${sim} ]
+  - targets:         [ ${intel ? 'x86_64' : 'arm64'}-ios${sim} ]
     symbols:         [ ${list(symbols)} ]
     objc-classes:    [ ${list(classes)} ]
 ...
