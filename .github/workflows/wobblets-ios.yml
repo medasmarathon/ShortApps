@@ -16,7 +16,7 @@ jobs:
       matrix:
         os: [macos-26, macos-26-intel] # GitHub often runs out of the first kind
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: alphabet-learn
@@ -52,6 +52,7 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b | tail -2
       - name: Run the app
+        timeout-minutes: 12 # so that a stuck step still leaves time to keep the logs
         run: &run |
           mkdir -p shots
           xcrun simctl install "$PHONE" "dist/$APP.app"
@@ -65,24 +66,26 @@ jobs:
             kill -0 "$pid"
           fi
           xcrun simctl io "$PHONE" screenshot "shots/$APP.png"
-          sample "$pid" 2 -file "shots/$APP-sample.txt" > /dev/null || true
           xcrun simctl terminate "$PHONE" com.neungaming.wobblets
         env:
           APP: Wobblets
       - name: Play the tree game - it speaks, and shaking drops the fruit
+        timeout-minutes: 12
         run: *run
         env:
           APP: Tree
       - name: For comparison, the copy built with Apple's tools
         if: failure()
+        timeout-minutes: 10
         run: *run
         env:
           APP: Xcode
       - name: Keep the logs
         if: always()
+        timeout-minutes: 6
         run: |
           sleep 20
-          cp ~/Library/Logs/DiagnosticReports/*.ips shots/ || true
+          cp ~/Library/Logs/DiagnosticReports/Wobblets*.ips shots/ || true
           xcrun simctl spawn "$PHONE" log show --last 15m --predicate 'process == "Wobblets" OR eventMessage CONTAINS[c] "wobblets"' > shots/log.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
