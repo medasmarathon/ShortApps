@@ -1,0 +1,76 @@
+# Wobblets ABC
+
+A playful alphabet app for toddlers. The letters are little creatures called Wobblets, and there are
+twelve places to meet them. It is one small web app that runs in a browser for testing and is wrapped
+in an Android APK of about 150 KB. It works offline, asks for no permissions, and stops completely when
+it leaves the screen.
+
+## Run it in a browser
+
+    npm run dev
+
+Open http://localhost:5173. The command also prints an address you can open on a phone on the same Wi-Fi.
+Jump straight to a game with `?game=trace&letter=B` (game names are in the table below, plus `mix`).
+
+## Build the APK
+
+    npm run apk                 # makes dist/wobblets-abc.apk
+    npm run apk -- --install    # also installs it on a phone connected by USB
+
+This needs a JDK (11 or newer) and an Android SDK with build-tools 30+ and a platform of android-30+.
+There is no Gradle and nothing to download. You can also copy the APK to a phone and open it
+(allow "install unknown apps" when asked). It runs on Android 7 and newer.
+
+The first build creates `android/wobblets.keystore`, which signs the app. It is not in git. Keep a copy:
+phones only accept an update signed with the same key. For a store release, use your own key through
+`WOBBLETS_KEYSTORE` and `WOBBLETS_KEYSTORE_PASS` (key alias `wobblets`).
+
+## What the child can do
+
+| Place | Game | What the hands do | What it teaches |
+| --- | --- | --- | --- |
+| House | `meet` | poke, fling, swipe | letter names, first words |
+| Road | `trace` | push a ladybug along the letter | stroke order |
+| Night sky | `sketch` | draw freely; the app recognises the letter | writing from memory |
+| Bubbles | `pop` | pop with many fingers | spotting a letter in a crowd |
+| Tree | `tree` | shake the phone, or rub or tap the leaves; drag fruit | spotting, sorting |
+| Window | `fog` | wipe the foggy glass | remembering a shape |
+| Nest | `match` | drag babies to their mamas | capital and small pairs |
+| Broken A | `build` | fit the pieces together | how letters are made |
+| Monster | `feed` | drag pictures into its mouth | first sounds |
+| Magnifier | `hunt` | touch every "a" in "banana", or pick the word that has one | letters inside words |
+| Train | `train` | load the cars | alphabet order, spelling |
+| Xylophone | `sing` | slide and tap; A to Z plays the tune | the ABC song |
+
+The big red button is a surprise adventure: one letter in four different games, then a new letter.
+
+Each letter has a flower with ten petals, one for every different game it has been practised in. Games start
+with A–E, and another letter joins whenever one reaches three petals. Wrong answers are never punished: the
+letter says its own name and the child tries again. After eight quiet seconds the app gives a hint.
+
+Grown-ups: press and hold the button in the bottom corner for two seconds for music, voice, letter shapes,
+progress and reset.
+
+## Test
+
+    npm install    # once, for the test driver only
+    npm test       # plays all games with all 26 letters in Edge or Chrome, about 15 minutes
+    npm test -- trace flow    # only some
+
+## Where things are
+
+    web/js/glyphs.js     every letter as handwriting strokes; used for display, tracing, puzzles and recognition
+    web/js/words.js      picture words; to add one see scripts/fetch-pics.mjs
+    web/js/games/        one file per game
+    web/js/audio.js      music and sound effects, synthesised live
+    web/js/store.js      progress and choosing the next letter
+    android/             manifest, icon and one Java class (full-screen WebView, speech, vibration)
+
+The web code avoids newer CSS and JS on purpose, so tablets with an old WebView (Chrome 66) can run it.
+
+## Credits
+
+Tunes are traditional or public domain: Twinkle Twinkle / the ABC song, Mary Had a Little Lamb, Old MacDonald,
+Row Your Boat, London Bridge, Frère Jacques, and Beethoven's Ode to Joy. The arrangements are made in code, so
+there are no audio files. Pictures are Microsoft Fluent Emoji (MIT, see `web/pics/LICENSE.txt`). The voice is the
+phone's or browser's own text-to-speech; a phone needs an English voice installed.
