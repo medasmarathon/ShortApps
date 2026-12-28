@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Wobblets ABC: a playful alphabet app for toddlers. Web app + tiny Android APK.",
+  "description": "Wobblets ABC: a playful alphabet app for toddlers. Web app + tiny Android and iPhone apps.",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "apk": "node scripts/build-apk.mjs",
+    "ipa": "node scripts/build-ipa.mjs",
     "test": "node test/play.mjs"
   },
   "devDependencies": {

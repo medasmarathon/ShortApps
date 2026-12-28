@@ -1,0 +1,60 @@
+# Starts the Wobblets ABC iPhone app in a simulator and keeps screenshots, because it is built without a Mac.
+name: Wobblets iOS
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - alphabet-learn/ios/**
+      - alphabet-learn/scripts/build-ipa.mjs
+      - .github/workflows/wobblets-ios.yml
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: alphabet-learn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the native code against Apple's own SDK
+        run: xcrun --sdk iphoneos clang -target arm64-apple-ios14.0 -fobjc-arc -fsyntax-only -Wall -Werror -Wno-deprecated-declarations ios/main.m
+      - name: Build the package and the simulator app
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.16.0
+          export PATH="$RUNNER_TEMP/zig/bin:$PATH"
+          npm run ipa
+          npm run ipa -- --simulator
+          codesign --force --sign - dist/Wobblets.app
+      - name: Start it on an iPhone
+        run: |
+          mkdir -p shots
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in l if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl list devices | grep "$id"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" dist/Wobblets.app
+          xcrun simctl launch "$id" com.neungaming.wobblets
+          sleep 25
+          xcrun simctl io "$id" screenshot shots/home.png
+          # Still running after 25 seconds, and no crash report?
+          xcrun simctl spawn "$id" launchctl list | grep com.neungaming.wobblets
+          ! ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i wobblets
+      - name: Keep the logs when it fails
+        if: failure()
+        run: |
+          mkdir -p shots
+          cp ~/Library/Logs/DiagnosticReports/*obblets* shots/ 2>/dev/null || true
+          xcrun simctl spawn booted log show --last 5m --predicate 'process == "Wobblets"' > shots/log.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wobblets-ios
+          path: |
+            alphabet-learn/shots
+            alphabet-learn/dist/wobblets-abc.ipa

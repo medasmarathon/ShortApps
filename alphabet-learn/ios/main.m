@@ -1,0 +1,177 @@
+// Wobblets ABC for iPhone and iPad: a full-screen web view showing the web app bundled in www/, plus
+// what a web view cannot do by itself: speak, tick the haptic motor, and notice a shake.
+#if __has_include(<UIKit/UIKit.h>)
+#import <AVFoundation/AVFoundation.h>
+#import <UIKit/UIKit.h>
+#import <WebKit/WebKit.h>
+#else
+#import "apple.h" // building without Xcode
+#endif
+
+/** Never reaches the network: WobbletsShell answers every request from the app's own files. */
+static NSString *const HOME = @"wobblets://app/index.html";
+
+/** The same bridge the Android app offers, so the web code does not care where it runs. */
+static NSString *const BRIDGE =
+    @"(function () {"
+     "  var send = function (what, text) { webkit.messageHandlers.wobblets.postMessage([what, text || '']); };"
+     "  window.WobbletsNative = {"
+     "    speak: function (text) { send('speak', text); },"
+     "    hush: function () { send('hush'); },"
+     "    tick: function () { send('tick'); }"
+     "  };"
+     "})();";
+
+// ---------------------------------------------------------------- the web app's files, voice and touch
+
+@interface WobbletsShell : NSObject <WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate>
+@end
+
+@implementation WobbletsShell {
+    AVSpeechSynthesizer *_voice;
+    UIImpactFeedbackGenerator *_haptic;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        // "Ambient" lets voice and music play together and respects the mute switch, as games do.
+        [[AVAudioSession sharedInstance] setCategory:@"AVAudioSessionCategoryAmbient" error:nil];
+        _voice = [[AVSpeechSynthesizer alloc] init];
+        _haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    }
+    return self;
+}
+
+- (void)webView:(WKWebView *)web startURLSchemeTask:(id<WKURLSchemeTask>)task {
+    NSURL *url = task.request.URL;
+    NSDictionary *types = @{
+        @"html": @"text/html; charset=utf-8", @"js": @"text/javascript; charset=utf-8",
+        @"css": @"text/css; charset=utf-8", @"svg": @"image/svg+xml",
+    };
+    NSString *type = types[url.pathExtension];
+    NSString *file = [[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"www"] stringByAppendingPathComponent:url.path];
+    NSData *body = [NSData dataWithContentsOfFile:file];
+    NSHTTPURLResponse *head = [[NSHTTPURLResponse alloc] initWithURL:url
+                                                          statusCode:body ? 200 : 404
+                                                         HTTPVersion:@"HTTP/1.1"
+                                                        headerFields:@{@"Content-Type": type ? type : @"text/plain", @"Cache-Control": @"no-store"}];
+    [task didReceiveResponse:head];
+    if (body) [task didReceiveData:body];
+    [task didFinish];
+}
+
+- (void)webView:(WKWebView *)web stopURLSchemeTask:(id<WKURLSchemeTask>)task {
+    // Every task is finished as soon as it starts.
+}
+
+- (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)message {
+    NSArray *call = message.body;
+    NSString *what = call[0];
+    if ([what isEqualToString:@"tick"]) {
+        [_haptic impactOccurred];
+        return;
+    }
+    [_voice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+    if (![what isEqualToString:@"speak"]) return;
+    AVSpeechUtterance *line = [[AVSpeechUtterance alloc] initWithString:call[1]];
+    line.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"];
+    line.rate = 0.42f; // 0.5 is normal talking speed
+    line.pitchMultiplier = 1.2f;
+    [_voice speakUtterance:line];
+}
+
+/** iOS may drop the page to free memory; start again rather than stay blank. */
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)web {
+    [web reload];
+}
+
+@end
+
+// ---------------------------------------------------------------- the screen
+
+@interface WobbletsScreen : UIViewController
+@end
+
+@implementation WobbletsScreen {
+    WobbletsShell *_shell;
+}
+
+- (void)loadView {
+    _shell = [[WobbletsShell alloc] init];
+    WKWebViewConfiguration *setup = [[WKWebViewConfiguration alloc] init];
+    [setup setURLSchemeHandler:_shell forURLScheme:@"wobblets"];
+    setup.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    [setup.userContentController addScriptMessageHandler:_shell name:@"wobblets"];
+    [setup.userContentController addUserScript:[[WKUserScript alloc] initWithSource:BRIDGE
+                                                                      injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                                   forMainFrameOnly:YES]];
+
+    WKWebView *web = [[WKWebView alloc] initWithFrame:UIScreen.mainScreen.bounds configuration:setup];
+    web.navigationDelegate = _shell;
+    web.allowsLinkPreview = NO;
+    web.opaque = NO; // no white flash while the page loads
+    web.backgroundColor = [UIColor colorWithRed:0x7A / 255.0 green:0xD3 / 255.0 blue:1 alpha:1];
+    web.scrollView.scrollEnabled = NO;
+    web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    self.view = web;
+    [web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:HOME]]];
+}
+
+- (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
+/** Small hands swipe everywhere: leaving the app or opening the control centre takes a second swipe. */
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
+    return UIRectEdgeAll;
+}
+
+- (void)motionBegan:(UIEventSubtype)motion withEvent:(UIEvent *)event {
+    if (motion != UIEventSubtypeMotionShake) return;
+    [(WKWebView *)self.view evaluateJavaScript:@"window.dispatchEvent(new Event('wobblets-shake'))" completionHandler:nil];
+}
+
+- (BOOL)canBecomeFirstResponder {
+    return YES; // shakes go to the first responder
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self becomeFirstResponder];
+}
+
+@end
+
+// ---------------------------------------------------------------- start-up
+
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window.rootViewController = [[WobbletsScreen alloc] init];
+    [self.window makeKeyAndVisible];
+}
+
+@end
+
+@interface AppDelegate : UIResponder <UIApplicationDelegate>
+@end
+
+@implementation AppDelegate
+
+- (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)options {
+    app.applicationSupportsShakeToEdit = NO; // no "Undo typing" box when the tree is shaken
+    return YES;
+}
+
+@end
+
+int main(int argc, char *argv[]) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil, @"AppDelegate");
+    }
+}
