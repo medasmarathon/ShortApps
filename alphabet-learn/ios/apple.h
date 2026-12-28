@@ -23,7 +23,9 @@ typedef struct { CGPoint origin; CGSize size; } CGRect;
 @protocol NSObject
 @end
 __attribute__((objc_root_class))
-@interface NSObject <NSObject>
+@interface NSObject <NSObject> {
+    Class isa; // must be here: the compiler places our own fields right after it
+}
 + (instancetype)alloc;
 - (instancetype)init;
 @end

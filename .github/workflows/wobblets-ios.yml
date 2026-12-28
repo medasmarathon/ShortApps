@@ -35,6 +35,11 @@ jobs:
           npm run ipa
           npm run ipa -- --simulator
           codesign --force --sign - dist/Wobblets.app
+          # A copy that opens the tree game by itself, to try the voice and shaking.
+          cp -R dist/Wobblets.app dist/Tree.app
+          sed -i '' "s|<head>|<head><script>if (!location.search) location.replace('?game=tree\&letter=B')</script>|" dist/Tree.app/www/index.html
+          grep -q 'game=tree&letter=B' dist/Tree.app/www/index.html
+          codesign --force --sign - dist/Tree.app
           # The same app compiled only with Apple's tools, to tell a mistake in the code from one in our build.
           cp -R dist/Wobblets.app dist/Xcode.app
           xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios14.0-simulator" -fobjc-arc -Os -Wno-deprecated-declarations ios/main.m \
@@ -55,22 +60,30 @@ jobs:
             sleep 10
             kill -0 "$pid" 2>/dev/null || { echo "The app was gone after $((i * 10)) seconds"; xcrun simctl io "$PHONE" screenshot "shots/$APP.png"; exit 1; }
           done
+          if [ "$APP" = Tree ]; then
+            for i in $(seq 1 8); do xcrun simctl spawn "$PHONE" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 2; done
+            kill -0 "$pid"
+          fi
           xcrun simctl io "$PHONE" screenshot "shots/$APP.png"
           sample "$pid" 2 -file "shots/$APP-sample.txt" > /dev/null || true
           xcrun simctl terminate "$PHONE" com.neungaming.wobblets
         env:
           APP: Wobblets
+      - name: Play the tree game - it speaks, and shaking drops the fruit
+        run: *run
+        env:
+          APP: Tree
       - name: For comparison, the copy built with Apple's tools
         if: failure()
         run: *run
         env:
           APP: Xcode
-      - name: Keep the logs when it fails
-        if: failure()
+      - name: Keep the logs
+        if: always()
         run: |
           sleep 20
           cp ~/Library/Logs/DiagnosticReports/*.ips shots/ || true
-          xcrun simctl spawn "$PHONE" log show --last 10m --predicate 'process == "Wobblets" OR eventMessage CONTAINS[c] "wobblets"' > shots/log.txt || true
+          xcrun simctl spawn "$PHONE" log show --last 15m --predicate 'process == "Wobblets" OR eventMessage CONTAINS[c] "wobblets"' > shots/log.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
