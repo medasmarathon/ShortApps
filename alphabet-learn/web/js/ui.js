@@ -50,7 +50,8 @@ export class Stage {
     this.H = root.clientHeight;
     this.u = Math.min(this.W, this.H) / 100;
     this.wide = this.W > this.H;
-    this.top = Math.max(72, this.u * 21); // room for the home button and the "find me" sign
+    const notch = parseFloat(getComputedStyle(document.getElementById('hud')).top) || 0;
+    this.top = notch + Math.max(72, this.u * 21); // room for the home button and the "find me" sign
     this.dead = false;
     this.timers = [];
     this.offs = [];

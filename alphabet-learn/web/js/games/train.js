@@ -92,7 +92,7 @@ export default {
       return c;
     });
 
-    /** "ay, bee, … what comes next?" up to the empty car. */
+    /** "A, B, … What comes next?" up to the empty car. */
     function sing(i) {
       const before = cars.slice(0, i).map(nameOf).join(', ');
       return before ? `${before}. What comes next?` : `What comes before ${nameOf(cars[1])}?`;

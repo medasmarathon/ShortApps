@@ -104,6 +104,7 @@ export default {
       if (prev && Math.abs(a.x - prev.x) + Math.abs(a.y - prev.y) + Math.abs(a.z - prev.z) > 16) shake();
       prev = { x: a.x, y: a.y, z: a.z };
     });
+    stage.on(window, 'wobblets-shake', shake); // the iPhone app notices shakes itself, so it needs no permission
 
     ctx.ask(`Shake the tree! Put ${nameOf(L)} in the basket.`, letterSVG(ctx.ch, { face: true }));
     return {

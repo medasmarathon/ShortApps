@@ -3,13 +3,9 @@
 import { state } from './store.js';
 import { duck } from './audio.js';
 
-// Spelled-out names, because engines read a lone "A" as "uh" and a lone "a" as an article.
-const NAMES = {
-  A: 'ay', B: 'bee', C: 'see', D: 'dee', E: 'ee', F: 'eff', G: 'jee', H: 'aitch', I: 'eye', J: 'jay', K: 'kay',
-  L: 'ell', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'are', S: 'ess', T: 'tee', U: 'you', V: 'vee',
-  W: 'double you', X: 'ex', Y: 'why', Z: 'zee',
-};
-export const nameOf = (ch) => NAMES[ch.toUpperCase()];
+// Speech engines read a lone capital as the letter's name, except that "A fell apart" becomes "uh fell apart".
+// "eigh", as in "eight", is always said right. Other spellings are not: "ay" comes out as "eye", "eff" as "E F F".
+export const nameOf = (ch) => (/a/i.test(ch) ? 'eigh' : ch.toUpperCase());
 
 const native = () => window.WobbletsNative;
 

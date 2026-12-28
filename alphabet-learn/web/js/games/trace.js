@@ -84,7 +84,8 @@ function write(stage, ch, done) {
       at = best;
       put();
     }
-    if (at >= pts.length - 3 && (best >= 0 || pts.length > 3)) nextStroke();
+    // Reaching the flag is enough: it disappears a little before the very end of a line.
+    if (at >= pts.length - (pts.length > 12 ? 5 : 3) && (best >= 0 || pts.length > 3)) nextStroke();
   }
 
   function nextStroke() {

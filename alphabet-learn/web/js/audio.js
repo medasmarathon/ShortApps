@@ -26,7 +26,8 @@ export function unlock() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applySettings();
   }
-  if (ac.state === 'suspended' && !document.hidden) ac.resume();
+  // Besides "suspended" there is "interrupted": an iPhone after a call or Siri.
+  if (ac.state !== 'running' && !document.hidden) ac.resume();
 }
 
 let songForced = false;

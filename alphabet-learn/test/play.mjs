@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
-const PORT = 5199;
+const PORT = 5200 + (process.pid % 2000); // its own port, so several runs can go side by side
 const here = dirname(fileURLToPath(import.meta.url));
 const server = spawn(process.execPath, [join(here, '..', 'scripts', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
 const only = process.argv.slice(2);
@@ -198,6 +198,19 @@ for (const id of Object.keys(players)) {
     await page.context().close();
   }
   check(!bad.length, `${id}: all 26 letters can be won ${bad.length ? `- stuck on ${bad.join(' ')}` : ''}`);
+}
+
+if (wanted('sketch')) {
+  // After a wrong try the pad must take the very next stroke, on top of the letter that was just shown.
+  for (const [pause, what] of [[2600, 'after the wrong letter has faded'], [300, 'while the wrong letter is still showing']]) {
+    const page = await open(phone, '?game=sketch&letter=L');
+    await players.sketch(page, 'O');
+    const wrong = await page.waitForSelector('.born', { timeout: 6000 }).then(() => true, () => false);
+    await page.waitForTimeout(pause);
+    await players.sketch(page, 'L');
+    check(wrong && await won(page, 'L', 'sketch'), `sketch: a second try works ${what}`);
+    await page.context().close();
+  }
 }
 
 if (wanted('flow')) {

@@ -20,7 +20,7 @@ export default {
     g.scale(ratio, ratio);
     g.lineCap = 'round'; g.lineJoin = 'round';
 
-    let strokes = [], live = {}, hue = 0, tries = 0, locked = false, timer = 0, inked = 0;
+    let strokes = [], live = {}, hue = 0, tries = 0, locked = false, timer = 0, inked = 0, again = null;
     const width = Math.max(16, u * 5);
 
     const dab = (a, b) => {
@@ -33,6 +33,7 @@ export default {
     };
 
     stage.on(canvas, 'pointerdown', (e) => {
+      if (again) again(); // an eager child does not wait for the old drawing to float away
       if (locked) return;
       e.preventDefault();
       clearTimeout(timer);
@@ -102,13 +103,16 @@ export default {
         say(`Pretty! Let's draw ${nameOf(L)}. Follow the big letter.`);
       }
       canvas.classList.add('float-off');
-      stage.later(1500, () => {
+      again = () => {
+        again = null;
+        clearTimeout(timer);
         wipe();
         canvas.classList.remove('float-off');
         guide.classList.remove('faded');
         guide.classList.add('bright');
         locked = false;
-      });
+      };
+      timer = stage.later(1500, again);
     }
 
     /** The drawing turns into a living letter, right where it was drawn. */
@@ -116,7 +120,10 @@ export default {
       const h = Math.max(box.big * 1.25, u * 34);
       const node = stage.thing(letterSVG(ch, { face: true }), { x: box.x, y: box.y, size: h, cls: 'born' });
       if (stay) { canvas.classList.add('fade-out'); guide.style.opacity = 0; sfx('sparkle'); burst(box.x, box.y, 26, { speed: 11 }); }
-      else stage.later(1300, () => node.classList.add('fade-out'));
+      else {
+        stage.later(1300, () => node.classList.add('fade-out'));
+        stage.later(2000, () => node.remove());
+      }
     }
 
     ctx.ask(`Draw the letter ${nameOf(L)} with your finger!`, letterSVG(ctx.ch, { face: true }));
