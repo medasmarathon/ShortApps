@@ -144,6 +144,7 @@ export const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) < r;
 export const PETAL_COLORS = {
   trace: '#43b649', sketch: '#8a55e8', pop: '#1599e0', tree: '#ff5148', fog: '#7fd3f7',
   match: '#ff6cab', build: '#2456c9', feed: '#2fc49a', hunt: '#ffc61a', train: '#ff8a1f',
+  maze: '#8fd14f', sling: '#c2410c', pipes: '#22b8cf', potion: '#5f3dc4',
 };
 
 /** One petal for each different way a letter has been practised. */
@@ -151,7 +152,7 @@ export function flowerSVG(L, justEarned) {
   const got = petalsOf(L);
   const petals = SKILLS.map((s, i) => {
     const on = got[s];
-    return `<g transform="rotate(${i * 36} 60 60)"><ellipse class="petal ${s === justEarned ? 'new' : ''}" cx="60" cy="24" rx="13.5" ry="21" fill="${on ? PETAL_COLORS[s] : '#fff'}" fill-opacity="${on ? 1 : 0.45}"/></g>`;
+    return `<g transform="rotate(${(i * 360) / SKILLS.length} 60 60)"><ellipse class="petal ${s === justEarned ? 'new' : ''}" cx="60" cy="24" rx="${135 / SKILLS.length}" ry="21" fill="${on ? PETAL_COLORS[s] : '#fff'}" fill-opacity="${on ? 1 : 0.45}"/></g>`;
   }).join('');
   return `<svg viewBox="0 0 120 120" class="flower" aria-hidden="true">${petals}<circle cx="60" cy="60" r="24" fill="#ffe27a"/></svg><div class="flower-letter">${letterSVG(L, { face: false })}</div>`;
 }

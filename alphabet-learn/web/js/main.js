@@ -18,6 +18,10 @@ import build from './games/build.js';
 import feed from './games/feed.js';
 import hunt from './games/hunt.js';
 import train from './games/train.js';
+import maze from './games/maze.js';
+import sling from './games/sling.js';
+import pipes from './games/pipes.js';
+import potion from './games/potion.js';
 import sing from './games/sing.js';
 
 /*
@@ -27,7 +31,7 @@ import sing from './games/sing.js';
  *      ask(text, signHTML)   say the task and put a picture of it on the sign
  *      win(text, node?)      finish the round (free-play games never call it)
  */
-export const GAMES = { meet, trace, sketch, pop, tree, fog, match, build, feed, hunt, train, sing };
+export const GAMES = { meet, trace, sketch, pop, tree, fog, match, build, feed, hunt, train, maze, sling, pipes, potion, sing };
 
 const ROUNDS = 4;
 const $ = (id) => document.getElementById(id);

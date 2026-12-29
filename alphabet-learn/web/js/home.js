@@ -1,4 +1,4 @@
-// The home meadow: twelve places to visit, each an object you can recognise without reading.
+// The home meadow: sixteen places to visit, each an object you can recognise without reading.
 import { GLYPHS } from './glyphs.js';
 import { hueOf, letterSVG } from './wobblet.js';
 import { LETTERS } from './words.js';
@@ -36,6 +36,10 @@ const PLACES = {
   feed: ['Feed the monster', art(monster(true))],
   hunt: ['Letter detective', art(`<path d="M80 80 L106 106" stroke="#9a5b2c" stroke-width="16" stroke-linecap="round"/><circle cx="52" cy="52" r="42" fill="#fff"/><circle cx="52" cy="52" r="42" fill="#dff7ff" stroke="#ffc61a" stroke-width="10"/>${mini('a', 35, -2, 78, { face: true })}`)],
   train: ['ABC train', art(engine('#ff8a1f', '#c22d33'))],
+  maze: ['Letter maze', art(`<rect x="8" y="10" width="104" height="102" rx="20" fill="#2f8a3a"/><path d="M26 96 V30 H58 V62 H94 V30 M58 62 V94 H94" fill="none" stroke="#ffe9b8" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>${mini('a', 17, 66, 30, { face: true })}${mini('A', 82, 18, 30, { face: true })}`)],
+  sling: ['Slingshot', art(`<path d="M44 114 V84 M20 46 Q22 82 44 84 Q66 82 68 46" fill="none" stroke="#6b3f1d" stroke-width="13" stroke-linecap="round"/><path d="M20 48 L32 76 L68 48" fill="none" stroke="#ff5148" stroke-width="6" stroke-linejoin="round"/><circle cx="33" cy="74" r="14" fill="#fff"/>${mini('B', 27, 65, 18)}<path d="M50 56 L58 44 M64 36 L72 28" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M94 54 V74" stroke="#fff" stroke-width="3"/><ellipse cx="94" cy="30" rx="20" ry="24" fill="#8a55e8"/>${mini('B', 86, 17, 26, { color: white })}`)],
+  pipes: ['Water the flowers', art(`<g fill="none" stroke-linejoin="round"><path d="M10 28 H60 V66" stroke="#5c6b86" stroke-width="26"/><path d="M10 28 H60 V66" stroke="#3db8f5" stroke-width="15"/></g><path d="M44 62 H76 V74 H44Z" fill="#5c6b86"/><circle cx="60" cy="84" r="5" fill="#3db8f5"/><g transform="translate(60 0)">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a} 32 66)" cx="32" cy="52" rx="9" ry="13" fill="#ff6cab"/>`).join('')}<circle cx="32" cy="66" r="9" fill="#ffd84a"/><path d="M32 78 V94" stroke="#2f8a3a" stroke-width="6"/></g><path d="M44 92 H112 L104 116 H52Z" fill="#d9622b"/>`)],
+  potion: ['Magic potion', art(`<path d="M34 104 L28 115 M86 104 L92 115" stroke="#17102e" stroke-width="9" stroke-linecap="round"/><path d="M14 54 C4 84 22 110 60 110 S116 84 106 54Z" fill="#2a1a4a"/><ellipse cx="60" cy="54" rx="51" ry="16" fill="#4a3680"/><ellipse cx="60" cy="54" rx="42" ry="11" fill="#43b649"/><circle cx="38" cy="36" r="8" fill="#8fe388"/><circle cx="50" cy="16" r="5" fill="#8fe388"/><path d="M74 54 L98 8" stroke="#c98d4e" stroke-width="9" stroke-linecap="round"/>${mini('C', 46, 68, 30, { color: white })}`)],
   sing: ['Sing the ABC', art(`${['#ff5148', '#ff8a1f', '#ffc61a', '#43b649', '#1599e0', '#8a55e8'].map((c, i) => `<rect x="${8 + i * 18}" y="${22 + i * 5}" width="15" height="${84 - i * 10}" rx="5" fill="${c}"/><circle cx="${15.5 + i * 18}" cy="${31 + i * 5}" r="2.6" fill="#fff"/>`).join('')}<path d="M66 34 L100 4" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="37" r="10" fill="#ff6cab"/>`)],
 };
 

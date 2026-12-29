@@ -4,7 +4,7 @@ import { LETTERS } from './words.js';
 const KEY = 'wobblets.v1';
 
 /** Every way of learning that earns a petal on a letter's flower. */
-export const SKILLS = ['trace', 'sketch', 'pop', 'tree', 'fog', 'match', 'build', 'feed', 'hunt', 'train'];
+export const SKILLS = ['trace', 'sketch', 'pop', 'tree', 'fog', 'match', 'build', 'feed', 'hunt', 'train', 'maze', 'sling', 'pipes', 'potion'];
 
 const fresh = () => ({
   petals: {}, // { A: { trace: 2, pop: 1 } }

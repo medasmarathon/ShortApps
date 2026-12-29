@@ -31,10 +31,10 @@ async function open(size, query, seed) {
   return page;
 }
 
-const won = (page, L, id) => page.waitForFunction(([l, g]) => {
+const won = (page, L, id, before = 0) => page.waitForFunction(([l, g, n]) => {
   const s = JSON.parse(localStorage['wobblets.v1'] || '{}');
-  return s.petals && s.petals[l] && s.petals[l][g];
-}, [L, id], { timeout: 6000 }).then(() => true, () => false);
+  return s.petals && s.petals[l] && s.petals[l][g] > n;
+}, [L, id, before], { timeout: 6000 }).then(() => true, () => false);
 
 const centre = (page, sel) => page.$$eval(sel, (ns) => ns.map((n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
 const things = (page) => page.$$eval('.thing', (ns) => ns.map((n) => ({ L: n.L, word: n.word, locked: !!n.locked, gone: !!n.gone, x: n.x, y: n.y, cls: n.className })));
@@ -149,6 +149,49 @@ const players = {
       }
     }
   },
+  async maze(page) {
+    for (let leg = 0; leg < 2; leg++) { // with a key there are two walks
+      const way = await page.evaluate(() => { const m = document.querySelector('.maze'), b = [...document.querySelectorAll('.walker')].pop(); return [{ x: b.x, y: b.y }].concat(m.way()); });
+      if (way.length < 2) break;
+      await line(page, way);
+      await page.waitForTimeout(1500);
+      if (await page.$('#cheer.show')) break;
+    }
+  },
+  async sling(page) {
+    for (let shot = 0; shot < 9 && !(await page.$('#cheer.show')); shot++) {
+      const t = await page.evaluate(() => { const b = document.querySelector('.ball'); return b && !b.locked && { from: { x: b.x, y: b.y }, to: b.aim() }; });
+      if (!t || !t.to) { await page.waitForTimeout(250); continue; }
+      await drag(page, t.from, t.to);
+      await page.waitForFunction(() => { const b = document.querySelector('.ball'); return !b || !b.locked; }, null, { timeout: 5000 });
+      await page.waitForTimeout(100);
+    }
+  },
+  async pipes(page) {
+    const count = await page.$$eval('.thing', (ns) => ns.length);
+    for (let i = 0; i < count; i++) {
+      const t = await page.evaluate((k) => { const n = document.querySelectorAll('.thing')[k]; return n && n.goal ? { x: n.x, y: n.y, need: n.need() } : null; }, i);
+      for (let k = 0; t && k < t.need; k++) { await page.mouse.click(t.x, t.y); await page.waitForTimeout(40); }
+    }
+  },
+  async potion(page) {
+    for (let i = 0; i < 5; i++) {
+      const t = await page.evaluate(() => {
+        const next = document.querySelector('.recipe .next');
+        const all = [...document.querySelectorAll('.thing')], pot = document.querySelector('.potion-pot');
+        const at = next && [...next.parentNode.children].indexOf(next);
+        const word = decodeURIComponent(document.querySelector('#sign img').src).match(/([a-z]+)\.svg/)[1];
+        const b = next && all.find((n) => n.ch === word[at] && !n.locked);
+        return b ? { from: { x: b.x, y: b.y }, to: { x: pot.x, y: pot.y } } : null;
+      });
+      if (!t) break;
+      await drag(page, t.from, t.to);
+      await page.waitForTimeout(400);
+    }
+    await page.waitForSelector('.stir-pad', { timeout: 3000 });
+    const p = await page.$eval('.potion-pot', (n) => ({ x: n.x, y: n.y - n.offsetWidth * 0.18, r: n.offsetWidth * 0.3 }));
+    await line(page, Array.from({ length: 80 }, (_, i) => ({ x: p.x + Math.cos(i / 3.6) * p.r, y: p.y + Math.sin(i / 3.6) * p.r * 0.6 })));
+  },
 };
 
 const phone = { width: 390, height: 844 }, wide = { width: 844, height: 390 }, tiny = { width: 320, height: 568 }, tablet = { width: 800, height: 1280 };
@@ -188,16 +231,36 @@ if (wanted('data')) {
 for (const id of Object.keys(players)) {
   if (!wanted(id)) continue;
   const bad = [];
-  for (const [i, L] of ABC.entries()) {
+  const playOne = async (L, i) => {
     // Every other letter is played as an old friend in small letters, which also unlocks the harder variants.
-    const seed = i % 2 && id !== 'trace' ? { petals: { [L]: { [id]: 0, train: id === 'train' ? 0 : 1 } }, settings: { letters: 'small' } } : null;
+    // The offset gives every size of screen both kinds.
+    const old = (i + Math.floor(i / 4)) % 2 && id !== 'trace', before = old ? 1 : 0;
+    const seed = old ? { petals: { [L]: { [id]: before, train: 1 } }, settings: { letters: 'small' } } : null;
     const page = await open([phone, wide, tiny, tablet][i % 4], `?game=${id}&letter=${L}`, seed);
     let note = '';
     try { await players[id](page, L); } catch (e) { note = `(${e.message.split('\n')[0]})`; }
-    if (!(await won(page, L, id))) { bad.push(L + note); await page.screenshot({ path: join(here, `fail-${id}-${L}.png`) }); }
+    const isWon = await won(page, L, id, before);
+    if (!isWon) { bad.push(L + note); await page.screenshot({ path: join(here, `fail-${id}-${L}.png`) }); }
     await page.context().close();
-  }
+  };
+  for (let i = 0; i < ABC.length; i += 4) await Promise.all(ABC.slice(i, i + 4).map((L, k) => playOne(L, i + k)));
   check(!bad.length, `${id}: all 26 letters can be won ${bad.length ? `- stuck on ${bad.join(' ')}` : ''}`);
+}
+
+if (wanted('pop')) {
+  // Once the round is won, none of the asked-for bubbles may be left or rise again.
+  await Promise.all(['A', 'B', 'M', 'S'].map(async (L) => {
+    const page = await open(phone, `?game=pop&letter=${L}`);
+    await players.pop(page, L);
+    await page.waitForSelector('#cheer.show', { timeout: 3000 }).catch(() => {});
+    const left = await page.evaluate((l) => new Promise((ok) => {
+      let most = 0;
+      const seen = setInterval(() => { most = Math.max(most, [...document.querySelectorAll('.thing')].filter((n) => n.L === l).length); }, 30);
+      setTimeout(() => { clearInterval(seen); ok(document.querySelector('#cheer.show') ? most : 'no cheer'); }, 1300);
+    }), L);
+    check(left === 0, `pop ${L}: no bubble with it is left after winning (${left})`);
+    await page.context().close();
+  }));
 }
 
 if (wanted('sketch')) {
@@ -213,7 +276,47 @@ if (wanted('sketch')) {
   }
 }
 
+if (wanted('sketch')) {
+  // Unfinished letters, dots and lines beside the letter must never be judged, and never spoil a good one.
+  const state = (page) => page.evaluate(() => ({ judged: !!document.querySelector('.born, .float-off'), won: !!document.querySelector('#cheer.show') }));
+  const strokesOf = (page, L) => page.evaluate(async (c) => {
+    const { sampleStrokes } = await import('/js/glyphs.js');
+    const m = document.querySelector('.sky-guide path').getScreenCTM();
+    return sampleStrokes(c, 5).map((s) => s.map((p) => ({ x: p.x * m.a + m.e, y: p.y * m.d + m.f })));
+  }, L);
+  const dots = async (page) => { for (const [x, y] of [[30, 780], [350, 120], [200, 420]]) await page.mouse.click(x, y); };
+  const beside = [{ x: 20, y: 800 }, { x: 120, y: 810 }, { x: 240, y: 800 }, { x: 370, y: 815 }];
+  await Promise.all(['A', 'E', 'L', 'T'].map(async (L) => {
+    const page = await open(phone, `?game=sketch&letter=${L}`);
+    await dots(page);
+    await line(page, beside);
+    await page.waitForTimeout(3500);
+    let now = await state(page);
+    check(!now.judged && !now.won, `sketch ${L}: dots and a line beside the letter are ignored`);
+    await players.sketch(page, 'O'); // a wrong try first
+    await page.waitForSelector('.born, .float-off', { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(2600);
+    const lines = await strokesOf(page, L), half = L === 'L' ? [lines[0].slice(0, 12)] : lines.slice(0, 1);
+    for (const s of half) await line(page, s);
+    await page.waitForTimeout(4500);
+    now = await state(page);
+    check(!now.judged && !now.won, `sketch ${L}: after a wrong try, the first line alone is not judged`);
+    await line(page, beside);
+    await dots(page);
+    for (const s of L === 'L' ? [lines[0].slice(11)] : lines.slice(1)) await line(page, s);
+    check(await won(page, L, 'sketch'), `sketch ${L}: finishing it after a long pause wins, in spite of stray marks`);
+    await page.context().close();
+  }));
+}
+
 if (wanted('flow')) {
+  {
+    const page = await open(wide, '?game=trace&letter=L', { petals: {}, settings: { letters: 'big' } });
+    await players.trace(page, 'L').catch(() => {}); // only the capital is asked for
+    const covers = await page.waitForSelector('#cheer.bloom', { timeout: 9000 }).then(() => page.$eval('#cheer', (n) => n.offsetWidth === innerWidth && n.offsetHeight === innerHeight), () => false);
+    check(covers, 'the celebration and its flower cover the whole screen');
+    await page.context().close();
+  }
   let page = await open(phone, '');
   await page.click('[data-go=match]', { force: true });
   for (let r = 0; r < 4; r++) {

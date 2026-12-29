@@ -23,5 +23,9 @@ export const SCENES = {
   feed: { sky: '#8fe0c2', html: '<div class="tiles"></div><div class="table"></div>' },
   hunt: { sky: '#17805f', html: leafy('left', -4, 24, '#2ba673') + leafy('right', 0, -28, '#0f6a4d') + leafy('left', 30, -18, '#0f6a4d') + leafy('right', 36, 20, '#2ba673') + leafy('left', 82, 12, '#2ba673') + leafy('right', 84, -12, '#0f6a4d') },
   train: { sky: '#ffbf94', html: `<svg class="sunset" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#ffe08a"/></svg>` + land('#f79a6b', 56, DUNE) + land('#e9774b', 38, HILL_A) },
+  maze: { sky: '#8edb9a', html: `${daisy(3, 3, '#fff')}${daisy(90, 5, '#ff9cc6')}${daisy(46, 1, '#ffe27a')}${daisy(5, 84, '#ffb3d1')}${daisy(90, 82, '#fff')}` },
+  sling: { sky: '#8fd8ff', html: cloud(4, 40, 18, 46) + cloud(68, 48, 20, 58) + land('#ffe3a1', 34, DUNE) + land('#f6c667', 20, HILL_A) },
+  pipes: { sky: '#ffe9a8', html: sun(80, -4) + land('#b98552', 30, HILL_B) + land('#8f5f36', 14, HILL_A) },
+  potion: { sky: '#46307d', html: [[8, 26, 6, 0], [88, 30, 7, 2], [18, 52, 4, 1], [92, 62, 5, 0.5], [6, 74, 5, 1.6]].map((s) => star(...s)).join('') + land('#6a4bb0', 34, HILL_A) + land('#2f1f5c', 18, HILL_B) },
   sing: { sky: '#5b1a5e', html: '<div class="beam b1"></div><div class="beam b2"></div><div class="curtain left"></div><div class="curtain right"></div>' },
 };

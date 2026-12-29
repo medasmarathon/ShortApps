@@ -259,6 +259,7 @@ const SFX = {
   snap(t) { hiss(sfxBus, t, 0.04, 0.5, 1800, 1); tone(sfxBus, 'sine', 660, t + 0.02, 0.16, 0.4, { to: 990 }); },
   whoosh(t) { hiss(sfxBus, t, 0.4, 0.35, 400, 1.2, 2600); },
   rustle(t) { for (let i = 0; i < 4; i++) hiss(sfxBus, t + i * 0.05, 0.09, 0.22, 3200 + Math.random() * 2200, 0.8); },
+  splash(t) { hiss(sfxBus, t, 0.22, 0.32, 1500, 0.9, 420); [0, 0.07, 0.13].forEach((d, i) => tone(sfxBus, 'sine', 420 + i * 130, t + d, 0.1, 0.2, { to: 800 + i * 160 })); },
   thud(t) { tone(sfxBus, 'sine', 170, t, 0.16, 0.5, { to: 70 }); },
   squeak(t) { const f = 900 + Math.random() * 500; tone(sfxBus, 'sine', f, t, 0.09, 0.07, { to: f * 1.3 }); },
   munch(t) { for (let i = 0; i < 3; i++) { hiss(sfxBus, t + i * 0.16, 0.09, 0.5, 900 + i * 120, 1.2); tone(sfxBus, 'sine', 180, t + i * 0.16, 0.08, 0.3, { to: 110 }); } },

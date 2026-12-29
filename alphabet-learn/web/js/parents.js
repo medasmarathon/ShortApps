@@ -32,7 +32,7 @@ export function openParents(done) {
         <div class="segs">${choice('mix', 'Both')}${choice('big', 'ABC')}${choice('small', 'abc')}</div></div>
       ${toggle('all', 'Use all 26 letters now', 'Otherwise games start with A–E and add a letter whenever one gets 3 petals')}
       <h2>Flowers</h2>
-      <p>Each petal is a different way your child has practised that letter: tracing, drawing, popping, shaking, wiping, matching, building, feeding, finding and ordering.</p>
+      <p>Each petal is a different way your child has practised that letter: tracing, drawing, popping, shaking, wiping, matching, building, feeding, finding, ordering, finding the way, aiming, joining pipes and cooking words.</p>
       <div class="beds">${LETTERS.map((L) => `<div class="bed" aria-label="${L}: ${petalCount(L)} of ${SKILLS.length} petals">${flowerSVG(L)}</div>`).join('')}</div>
       <button class="reset">Start over with empty flowers</button>
       <p class="tip">To keep little hands inside the app, turn on App pinning in your phone’s security settings. The app works offline and collects nothing.</p>

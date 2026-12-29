@@ -1,7 +1,7 @@
 # Wobblets ABC
 
 A playful alphabet app for toddlers. The letters are little creatures called Wobblets, and there are
-twelve places to meet them. It is one small web app that runs in a browser for testing and is wrapped
+sixteen places to meet them. It is one small web app that runs in a browser for testing and is wrapped
 in an Android APK and an iPhone/iPad app of about 150 KB each. It works offline, asks for no permissions, and stops completely when
 it leaves the screen.
 
@@ -63,13 +63,18 @@ After a push that touches the iPhone code, GitHub checks it against that SDK and
 | Monster | `feed` | drag pictures into its mouth | first sounds |
 | Magnifier | `hunt` | touch every "a" in "banana", or pick the word that has one | letters inside words |
 | Train | `train` | load the cars | alphabet order, spelling |
+| Hedge maze | `maze` | lead the baby letter along the paths; later, fetch a key first | small and capital pairs, planning a way |
+| Slingshot | `sling` | pull back, aim along the dots, let go | spotting, aiming |
+| Tap and pipes | `pipes` | turn pipes until the water reaches the right flower | spotting, thinking ahead |
+| Cauldron | `potion` | add the letters in order, then stir round and round | spelling |
 | Xylophone | `sing` | slide and tap; A to Z plays the tune | the ABC song |
 
 The big red button is a surprise adventure: one letter in four different games, then a new letter.
 
-Each letter has a flower with ten petals, one for every different game it has been practised in. Games start
+Each letter has a flower with fourteen petals, one for every different game it has been practised in. Games start
 with A–E, and another letter joins whenever one reaches three petals. Wrong answers are never punished: the
-letter says its own name and the child tries again. After eight quiet seconds the app gives a hint.
+letter says its own name and the child tries again. After eight quiet seconds the app gives a hint. The drawing game waits for
+an unfinished letter, and ignores dots and lines beside the big letter.
 
 Grown-ups: press and hold the button in the bottom corner for two seconds for music, voice, letter shapes,
 progress and reset.
