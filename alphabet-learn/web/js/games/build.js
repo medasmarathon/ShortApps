@@ -97,7 +97,7 @@ export default {
       });
     }
 
-    ctx.ask(`Uh oh! ${nameOf(ctx.L)} fell apart. Put it back together!`, letterSVG(ch, { face: true }));
+    ctx.ask(`Uh oh! The letter ${nameOf(ctx.L)} fell apart. Put it back together!`, letterSVG(ch, { face: true }));
     return {
       hint() {
         const n = nodes.filter((x) => !x.locked)[0];

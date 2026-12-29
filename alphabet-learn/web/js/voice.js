@@ -3,17 +3,19 @@
 import { state } from './store.js';
 import { duck } from './audio.js';
 
-// Speech engines read a lone capital as the letter's name, except that "A fell apart" becomes "uh fell apart".
-// "eigh", as in "eight", is always said right. Other spellings are not: "ay" comes out as "eye", "eff" as "E F F".
-export const nameOf = (ch) => (/a/i.test(ch) ? 'eigh' : ch.toUpperCase());
+// The app speaks a lone capital A as the letter by itself: the Android and iPhone code marks it for the speech engine.
+// Do not spell names out: what engines make of "ay" or "eigh" differs between phones, and is often "eye".
+export const nameOf = (ch) => ch.toUpperCase();
 
 const native = () => window.WobbletsNative;
 
 function bestVoice() {
   const all = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-  const like = (re) => all.filter((v) => re.test(v.name))[0];
-  return like(/google us english/i) || like(/natural|samantha|aria|jenny|zira/i)
-    || all.filter((v) => /en[-_]US/i.test(v.lang))[0] || all[0] || null;
+  // American first: in an Australian voice the letter A sounds like "eye".
+  const us = all.filter((v) => /^en[-_]US/i.test(v.lang));
+  const like = (re) => us.filter((v) => re.test(v.name))[0];
+  return like(/google us english/i) || like(/natural|samantha|aria|jenny|zira/i) || us[0]
+    || all.filter((v) => !/^en[-_](AU|NZ)/i.test(v.lang))[0] || all[0] || null;
 }
 
 /** Speak now, replacing whatever was being said. Returns the rough length in ms. */

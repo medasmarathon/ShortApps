@@ -1,7 +1,7 @@
 // Draw the letter freehand on the night sky. The app recognises it, whatever the stroke order.
 import { GLYPHS } from '../glyphs.js';
 import { letterSVG } from '../wobblet.js';
-import { recognize } from '../recognize.js';
+import { inkOf, judge } from '../recognize.js';
 import { el, burst } from '../ui.js';
 import { sfx } from '../audio.js';
 import { say, nameOf } from '../voice.js';
@@ -40,6 +40,7 @@ export default {
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
       const p = { x: e.clientX, y: e.clientY };
       live[e.pointerId] = [p];
+      live[e.pointerId].hue = hue;
       strokes.push(live[e.pointerId]);
       dab(p, { x: p.x + 0.1, y: p.y });
       guide.classList.add('faded');
@@ -59,39 +60,72 @@ export default {
       });
     });
     const lift = (e) => {
-      if (!live[e.pointerId]) return;
+      const s = live[e.pointerId];
+      if (!s) return;
       delete live[e.pointerId];
+      if (locked) return;
+      if (!onLetter(s)) { // a resting palm or a line in the sky is not part of the drawing
+        strokes = strokes.filter((x) => x !== s);
+        redraw();
+        showWay();
+      }
       clearTimeout(timer);
-      // Give small hands time to start the next line before judging.
-      const short = strokes.length < GLYPHS[ctx.ch].strokes.length;
-      timer = stage.later(short ? 1900 : 1000, judge);
+      timer = stage.later(1000, look);
     };
     stage.on(canvas, 'pointerup', lift);
     stage.on(canvas, 'pointercancel', lift);
 
     const wipe = () => { strokes = []; live = {}; g.clearRect(0, 0, W, H); };
+    const showWay = () => { guide.classList.remove('faded'); guide.classList.add('bright'); };
 
-    function extent() {
+    /** Is at least half of this line on, or close around, the big letter? */
+    function onLetter(s) {
+      const r = guide.firstElementChild.getBoundingClientRect(), pad = size * 0.1;
+      const on = s.filter((p) => p.x > r.left - pad && p.x < r.right + pad && p.y > r.top - pad && p.y < r.bottom + pad);
+      return on.length * 2 >= s.length;
+    }
+
+    function redraw() {
+      const now = hue;
+      g.clearRect(0, 0, W, H);
+      strokes.forEach((s) => {
+        hue = s.hue;
+        dab(s[0], { x: s[0].x + 0.1, y: s[0].y });
+        for (let i = 1; i < s.length; i++) dab(s[i - 1], s[i]);
+      });
+      hue = now;
+    }
+
+    function extent(lines) {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      strokes.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
+      lines.forEach((s) => s.forEach((p) => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }));
       return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, big: Math.max(x1 - x0, y1 - y0) };
     }
 
-    function judge() {
+    /** The hand has rested for a second. An unfinished letter waits: showing the way is all we do. */
+    function look() {
       if (locked || Object.keys(live).length) return;
-      const box = extent();
-      if (box.big < u * 18) return; // only a dot or a small scribble so far: keep waiting
-      const ranked = recognize(strokes);
-      if (!ranked.length) return;
-      const mine = ranked.filter((r) => r.letter === L)[0];
-      const place = ranked.indexOf(mine);
-      const lenient = 1.18 + tries * 0.12; // each try, we meet the child further along
-      if (place === 0 || (place < 4 && mine.score < ranked[0].score * lenient) || (tries > 1 && place < 7)) {
-        locked = true;
-        reveal(ctx.ch, box, true);
-        stage.later(900, () => ctx.win(`You drew ${nameOf(L)}!`));
-        return;
+      const lines = strokes.filter((s) => inkOf(s) > u * 6); // dots never decide anything
+      if (!lines.length) return;
+      const box = extent(lines);
+      const seen = box.big < size * 0.25 ? { is: 'part' } : judge(lines, ctx.ch, tries);
+      if (seen.is === 'part') {
+        timer = stage.later(2500, () => {
+          showWay();
+          if (seen.near) timer = stage.later(4000, () => hit(box)); // perhaps drawn in one go, and the child is waiting for us
+        });
       }
+      if (seen.is === 'no') timer = stage.later(1600, () => miss(seen.ranked, box));
+      if (seen.is === 'yes') timer = stage.later(strokes.length < GLYPHS[ctx.ch].strokes.length ? 900 : 0, () => hit(box)); // maybe a dot is still coming
+    }
+
+    function hit(box) {
+      locked = true;
+      reveal(ctx.ch, box, true);
+      stage.later(900, () => ctx.win(`You drew ${nameOf(L)}!`));
+    }
+
+    function miss(ranked, box) {
       tries += 1;
       locked = true;
       if (ranked[0].score < 0.08) {
@@ -108,8 +142,7 @@ export default {
         clearTimeout(timer);
         wipe();
         canvas.classList.remove('float-off');
-        guide.classList.remove('faded');
-        guide.classList.add('bright');
+        showWay();
         locked = false;
       };
       timer = stage.later(1500, again);
@@ -127,6 +160,6 @@ export default {
     }
 
     ctx.ask(`Draw the letter ${nameOf(L)} with your finger!`, letterSVG(ctx.ch, { face: true }));
-    return { hint() { guide.classList.remove('faded'); guide.classList.add('bright'); } };
+    return { hint: showWay };
   },
 };

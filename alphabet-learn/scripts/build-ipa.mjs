@@ -32,7 +32,7 @@ mkdirSync(dist, { recursive: true });
 // 1. The linker must know which system library each symbol lives in. Normally Apple's SDK says so; these are the
 //    few we use. If the linker reports an undefined symbol after a change to main.m, add it here.
 const libs = {
-  'usr/lib/libSystem.tbd': ['/usr/lib/libSystem.B.dylib', 'dyld_stub_binder'],
+  'usr/lib/libSystem.tbd': ['/usr/lib/libSystem.B.dylib', 'dyld_stub_binder _dlsym'],
   'usr/lib/libobjc.tbd': ['/usr/lib/libobjc.A.dylib', `__objc_empty_cache _objc_alloc _objc_alloc_init _objc_autoreleasePoolPop
     _objc_autoreleasePoolPush _objc_lookUpClass _objc_msgSend _objc_msgSend_stret _objc_msgSendSuper2 _objc_release _objc_retain
     _objc_retainAutoreleasedReturnValue _objc_storeStrong _objc_unsafeClaimAutoreleasedReturnValue`, 'NSObject'],

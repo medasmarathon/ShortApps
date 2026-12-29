@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.TtsSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +24,8 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A full-screen WebView showing the web app bundled in assets/, plus the two things a WebView
@@ -109,16 +114,24 @@ public class MainActivity extends Activity {
         tts.setPitch(1.15f);
         ttsReady = true;
         if (waiting != null) {
-            tts.speak(waiting, TextToSpeech.QUEUE_FLUSH, null, "w");
+            tts.speak(letters(waiting), TextToSpeech.QUEUE_FLUSH, null, "w");
             waiting = null;
         }
+    }
+
+    /** Marks every lone capital A as a letter, or the engine may read it as the word in "a dog". */
+    private static CharSequence letters(String text) {
+        SpannableString marked = new SpannableString(text);
+        Matcher m = Pattern.compile("\\bA\\b").matcher(text);
+        while (m.find()) marked.setSpan(new TtsSpan.VerbatimBuilder("A").build(), m.start(), m.end(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return marked;
     }
 
     private final class Bridge {
         @JavascriptInterface
         public void speak(final String text) {
             runOnUiThread(() -> {
-                if (ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "w");
+                if (ttsReady) tts.speak(letters(text), TextToSpeech.QUEUE_FLUSH, null, "w");
                 else waiting = text;
             });
         }

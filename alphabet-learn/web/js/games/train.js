@@ -75,7 +75,7 @@ export default {
           if (open.ch !== ch) {
             sfx('nope');
             play(open.node, 'shake');
-            say(spelling ? `Not ${nameOf(ch)} here. ${word}.` : `Not ${nameOf(ch)}. ${sing(open.i)}`);
+            say(spelling ? `Oops, that's ${nameOf(ch)}. ${word}.` : `Not ${nameOf(ch)}. ${sing(open.i)}`);
             stage.move(c, hx, hy, 480);
             return;
           }

@@ -67,15 +67,17 @@ function match(a, b) {
 
 let templates = null;
 function build() {
-  templates = Object.keys(GLYPHS).map((ch) => ({ letter: ch.toUpperCase(), pts: normalise(resample(sampleStrokes(ch, 2))) }));
+  templates = Object.keys(GLYPHS).map((ch) => ({ ch, letter: ch.toUpperCase(), pts: normalise(resample(sampleStrokes(ch, 2))) }));
   // Many people write I as one line, and J with a hat.
   templates.push({ letter: 'I', pts: normalise(resample([[{ x: 0, y: 0 }, { x: 0, y: 100 }]])) });
   const hat = [{ x: 20, y: 0 }, { x: 70, y: 0 }];
   templates.push({ letter: 'J', pts: normalise(resample([hat].concat(sampleStrokes('J', 2)))) });
 }
 
+export const inkOf = (s) => s.reduce((sum, p, i) => (i ? sum + dist(s[i - 1], p) : 0), 0);
+
 /** strokes: [[{x,y},…],…] in any units. Returns letters best-first: [{letter, score}], lower is closer. */
-export function recognize(strokes) {
+export function recognize(strokes, shown) {
   if (!templates) build();
   const real = strokes.filter((s) => s.length > 1);
   const raw = real.length ? resample(real) : null;
@@ -83,8 +85,41 @@ export function recognize(strokes) {
   const pts = normalise(raw);
   const best = {};
   templates.forEach((t) => {
+    if (t.ch === 'l' && shown === 'L') return; // the first line of a big L is not a small l
     const d = match(pts, t.pts);
     if (best[t.letter] === undefined || d < best[t.letter]) best[t.letter] = d;
   });
   return Object.keys(best).map((letter) => ({ letter, score: best[letter] })).sort((a, b) => a.score - b.score);
+}
+
+/** What the letter looks like on the way: some of its lines, or its first lines and a piece of the next. */
+const parts = {};
+function partsOf(ch) {
+  if (parts[ch]) return parts[ch];
+  const lines = sampleStrokes(ch, 2).filter((s) => inkOf(s) > 5); // not the dot of i and j
+  const some = [];
+  for (let bits = 1; bits < (1 << lines.length) - 1; bits++) some.push(lines.filter((_, i) => bits & (1 << i)));
+  lines.forEach((s, i) => [0.35, 0.5, 0.65].forEach((f) => some.push(lines.slice(0, i).concat([s.slice(0, Math.ceil(s.length * f))]))));
+  parts[ch] = { count: lines.length, list: some.map((x) => normalise(resample(x))) };
+  return parts[ch];
+}
+
+/**
+ * Judge a drawing made while the letter `ch` is shown: is it that letter ('yes'), only a part of it so far ('part'),
+ * or something else ('no')? A part that already resembles this letter most is also `near`.
+ * Finished letters from wobbly hands score below 0.1, scribbles above.
+ */
+export function judge(strokes, ch, tries) {
+  const ranked = recognize(strokes, ch);
+  if (!ranked.length) return { is: 'part', ranked };
+  const mine = ranked.filter((r) => r.letter === ch.toUpperCase())[0];
+  const p = partsOf(ch), pts = normalise(resample(strokes.filter((s) => s.length > 1)));
+  const part = p.list.reduce((low, t) => Math.min(low, match(pts, t)), 1e9);
+  const place = ranked.indexOf(mine);
+  // With all lines there, only a clear difference counts as unfinished; with fewer, doubt means wait.
+  const sure = strokes.length >= p.count ? 1.6 : 0.9;
+  if (part < 0.1 && part * sure + 0.004 < mine.score) return { is: 'part', near: place === 0 && mine.score < 0.08, ranked };
+  const lenient = 1.18 + tries * 0.12; // each try, we meet the child further along
+  const close = place === 0 || (place < 4 && mine.score < ranked[0].score * lenient) || (tries > 1 && place < 7);
+  return { is: close && mine.score < 0.105 ? 'yes' : 'no', ranked };
 }

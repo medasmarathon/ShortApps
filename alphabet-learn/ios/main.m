@@ -4,6 +4,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
+#include <dlfcn.h>
 #else
 #import "apple.h" // building without Xcode
 #endif
@@ -23,6 +24,21 @@ static NSString *const BRIDGE =
      "})();";
 
 // ---------------------------------------------------------------- the web app's files, voice and touch
+
+/** Gives every lone capital A its sound as a letter, or the voice may read it as the word in "a dog". */
+static NSAttributedString *letters(NSString *text) {
+    NSMutableAttributedString *marked = [[NSMutableAttributedString alloc] initWithString:text];
+    // Looked up by name, because our build has no Apple SDK to link the constant from.
+    void **sound = dlsym(RTLD_DEFAULT, "AVSpeechSynthesisIPANotationAttribute");
+    if (!sound) return marked;
+    NSRegularExpression *lone = [NSRegularExpression regularExpressionWithPattern:@"\\bA\\b" options:0 error:nil];
+    NSArray *found = [lone matchesInString:text options:0 range:(NSRange){0, text.length}];
+    for (NSUInteger i = 0; i < found.count; i++) {
+        NSTextCheckingResult *at = found[i];
+        [marked addAttribute:(__bridge NSString *)*sound value:@"ˈe͡ɪ" range:at.range];
+    }
+    return marked;
+}
 
 @interface WobbletsShell : NSObject <WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate>
 @end
@@ -73,7 +89,7 @@ static NSString *const BRIDGE =
     }
     [_voice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     if (![what isEqualToString:@"speak"]) return;
-    AVSpeechUtterance *line = [[AVSpeechUtterance alloc] initWithString:call[1]];
+    AVSpeechUtterance *line = [[AVSpeechUtterance alloc] initWithAttributedString:letters(call[1])];
     line.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"];
     line.rate = 0.42f; // 0.5 is normal talking speed
     line.pitchMultiplier = 1.2f;

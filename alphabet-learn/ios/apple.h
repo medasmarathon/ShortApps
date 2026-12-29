@@ -7,6 +7,9 @@
 #define LOOKUP __attribute__((objc_runtime_visible))
 #pragma clang assume_nonnull begin
 
+void *_Nullable dlsym(void *_Nullable library, const char *name);
+#define RTLD_DEFAULT ((void *)-2)
+
 typedef _Bool BOOL;
 #define YES ((BOOL)1)
 #define NO ((BOOL)0)
@@ -14,6 +17,7 @@ typedef _Bool BOOL;
 typedef long NSInteger;
 typedef unsigned long NSUInteger;
 typedef double CGFloat;
+typedef struct _NSRange { NSUInteger location, length; } NSRange;
 typedef struct { CGFloat x, y; } CGPoint;
 typedef struct { CGFloat width, height; } CGSize;
 typedef struct { CGPoint origin; CGSize size; } CGRect;
@@ -32,11 +36,26 @@ __attribute__((objc_root_class))
 
 @class NSData, NSDictionary;
 LOOKUP @interface NSString : NSObject
+@property (readonly) NSUInteger length;
 - (BOOL)isEqualToString:(NSString *)other;
 - (NSString *)stringByAppendingPathComponent:(NSString *)part;
 @end
 LOOKUP @interface NSArray : NSObject
+@property (readonly) NSUInteger count;
 - (id)objectAtIndexedSubscript:(NSUInteger)i;
+@end
+LOOKUP @interface NSAttributedString : NSObject
+- (instancetype)initWithString:(NSString *)text;
+@end
+LOOKUP @interface NSMutableAttributedString : NSAttributedString
+- (void)addAttribute:(NSString *)name value:(id)value range:(NSRange)range;
+@end
+LOOKUP @interface NSTextCheckingResult : NSObject
+@property (readonly) NSRange range;
+@end
+LOOKUP @interface NSRegularExpression : NSObject
++ (nullable instancetype)regularExpressionWithPattern:(NSString *)pattern options:(NSUInteger)options error:(id _Nullable *_Nullable)error;
+- (NSArray *)matchesInString:(NSString *)text options:(NSUInteger)options range:(NSRange)range;
 @end
 LOOKUP @interface NSDictionary : NSObject
 + (instancetype)dictionaryWithObjects:(const id _Nonnull [_Nullable])objects forKeys:(const id _Nonnull [_Nullable])keys count:(NSUInteger)n;
@@ -181,7 +200,7 @@ LOOKUP @interface AVSpeechSynthesisVoice : NSObject
 + (nullable AVSpeechSynthesisVoice *)voiceWithLanguage:(NSString *)code;
 @end
 LOOKUP @interface AVSpeechUtterance : NSObject
-- (instancetype)initWithString:(NSString *)text;
+- (instancetype)initWithAttributedString:(NSAttributedString *)text;
 @property (nonatomic, strong, nullable) AVSpeechSynthesisVoice *voice;
 @property (nonatomic) float rate;
 @property (nonatomic) float pitchMultiplier;

@@ -28,6 +28,7 @@ export default {
     };
 
     const spawn = (i, low) => {
+      if (popped >= GOAL) return; // the round is won: nothing new rises
       const showing = bubbles.filter((b) => !b.gone && b.L === L).length;
       const which = (low ? showing < 3 : order[i] % 5 < 2) ? L : (low && Math.random() < 0.25 ? L : pick(others));
       const size = rand(u * 23, u * 30);
@@ -44,6 +45,14 @@ export default {
       bubbles[i] = b;
     };
 
+    function burstOut(b) {
+      if (b.gone) return;
+      b.gone = true;
+      sfx('pop');
+      burst(b.x, b.y, 16, { round: true, color: '#e6fbff', speed: 7 });
+      b.remove();
+    }
+
     function hit(b) {
       if (b.gone || popped >= GOAL) return;
       if (b.L !== L) {
@@ -52,15 +61,18 @@ export default {
         say(`That's ${nameOf(b.L)}. Find ${nameOf(L)}!`);
         return;
       }
-      b.gone = true;
       popped += 1;
-      sfx('pop');
+      burstOut(b);
       sfx('ding', popped);
       buzz();
-      burst(b.x, b.y, 16, { round: true, color: '#e6fbff', speed: 7 });
-      b.remove();
       const i = bubbles.indexOf(b);
-      if (popped >= GOAL) { ctx.win(`You popped every ${nameOf(L)}!`); return; }
+      if (popped >= GOAL) {
+        // The last one sets off all that are left, so that "every" is true when we say it.
+        const left = bubbles.filter((x) => !x.gone && x.L === L);
+        left.forEach((x, n) => stage.later(((n + 1) * 400) / left.length, () => burstOut(x)));
+        ctx.win(`You popped every ${nameOf(L)}!`);
+        return;
+      }
       say(`${nameOf(L)}!`);
       stage.later(500, () => spawn(i, true));
     }
