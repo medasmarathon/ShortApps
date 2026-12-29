@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions at all: no internet, no storage, no services, receivers or background work. -->
+<!-- No internet, no storage, no services, receivers or background work. The microphone is only for the speaking game:
+     Android asks for it when a grown-up turns that game on. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.neungaming.wobblets"
     android:versionCode="1"
@@ -7,10 +8,16 @@
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
-    <!-- Android 11+ needs this to be allowed to talk to the phone's text-to-speech engine. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Android 11+ needs this to be allowed to talk to the phone's text-to-speech and speech recognition. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 

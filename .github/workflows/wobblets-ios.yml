@@ -43,7 +43,7 @@ jobs:
           # The same app compiled only with Apple's tools, to tell a mistake in the code from one in our build.
           cp -R dist/Wobblets.app dist/Xcode.app
           xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios14.0-simulator" -fobjc-arc -Os -Wno-deprecated-declarations ios/main.m \
-            -framework UIKit -framework Foundation -framework WebKit -framework AVFoundation -o dist/Xcode.app/Wobblets
+            -framework UIKit -framework Foundation -framework WebKit -framework AVFoundation -framework Speech -o dist/Xcode.app/Wobblets
           codesign --force --sign - dist/Xcode.app
       - name: Start an iPhone
         run: |

@@ -32,15 +32,15 @@ mkdirSync(dist, { recursive: true });
 // 1. The linker must know which system library each symbol lives in. Normally Apple's SDK says so; these are the
 //    few we use. If the linker reports an undefined symbol after a change to main.m, add it here.
 const libs = {
-  'usr/lib/libSystem.tbd': ['/usr/lib/libSystem.B.dylib', 'dyld_stub_binder _dlsym'],
+  'usr/lib/libSystem.tbd': ['/usr/lib/libSystem.B.dylib', 'dyld_stub_binder _dlsym __dispatch_main_q _dispatch_async __NSConcreteStackBlock __NSConcreteGlobalBlock __Block_object_assign __Block_object_dispose __Unwind_Resume'],
   'usr/lib/libobjc.tbd': ['/usr/lib/libobjc.A.dylib', `__objc_empty_cache _objc_alloc _objc_alloc_init _objc_autoreleasePoolPop
     _objc_autoreleasePoolPush _objc_lookUpClass _objc_msgSend _objc_msgSend_stret _objc_msgSendSuper2 _objc_release _objc_retain
-    _objc_retainAutoreleasedReturnValue _objc_storeStrong _objc_unsafeClaimAutoreleasedReturnValue`, 'NSObject'],
+    _objc_retainAutoreleasedReturnValue _objc_storeStrong _objc_unsafeClaimAutoreleasedReturnValue _objc_autoreleaseReturnValue _objc_destroyWeak _objc_loadWeakRetained _objc_storeWeak`, 'NSObject'],
 };
 const frameworks = {
   UIKit: ['_UIApplicationMain', 'UIResponder UIViewController'],
   CoreFoundation: ['___CFConstantStringClassReference'],
-  Foundation: [], WebKit: [], AVFoundation: [],
+  Foundation: [], WebKit: [], AVFoundation: [], Speech: [],
 };
 for (const [name, has] of Object.entries(frameworks)) {
   const path = `System/Library/Frameworks/${name}.framework/${name}`;

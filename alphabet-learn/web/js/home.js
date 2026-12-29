@@ -1,8 +1,8 @@
-// The home meadow: sixteen places to visit, each an object you can recognise without reading.
+// The home meadow: sixteen places, or seventeen with the microphone on, to visit, each an object you can recognise without reading.
 import { GLYPHS } from './glyphs.js';
 import { hueOf, letterSVG } from './wobblet.js';
 import { LETTERS } from './words.js';
-import { petalCount } from './store.js';
+import { petalCount, state } from './store.js';
 
 /** A small letter for use inside a drawing. (x, y) is the top-left of its cap box, h its cap height. */
 export function mini(ch, x, y, h, opts) {
@@ -40,6 +40,7 @@ const PLACES = {
   sling: ['Slingshot', art(`<path d="M44 114 V84 M20 46 Q22 82 44 84 Q66 82 68 46" fill="none" stroke="#6b3f1d" stroke-width="13" stroke-linecap="round"/><path d="M20 48 L32 76 L68 48" fill="none" stroke="#ff5148" stroke-width="6" stroke-linejoin="round"/><circle cx="33" cy="74" r="14" fill="#fff"/>${mini('B', 27, 65, 18)}<path d="M50 56 L58 44 M64 36 L72 28" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M94 54 V74" stroke="#fff" stroke-width="3"/><ellipse cx="94" cy="30" rx="20" ry="24" fill="#8a55e8"/>${mini('B', 86, 17, 26, { color: white })}`)],
   pipes: ['Water the flowers', art(`<g fill="none" stroke-linejoin="round"><path d="M10 28 H60 V66" stroke="#5c6b86" stroke-width="26"/><path d="M10 28 H60 V66" stroke="#3db8f5" stroke-width="15"/></g><path d="M44 62 H76 V74 H44Z" fill="#5c6b86"/><circle cx="60" cy="84" r="5" fill="#3db8f5"/><g transform="translate(60 0)">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a} 32 66)" cx="32" cy="52" rx="9" ry="13" fill="#ff6cab"/>`).join('')}<circle cx="32" cy="66" r="9" fill="#ffd84a"/><path d="M32 78 V94" stroke="#2f8a3a" stroke-width="6"/></g><path d="M44 92 H112 L104 116 H52Z" fill="#d9622b"/>`)],
   potion: ['Magic potion', art(`<path d="M34 104 L28 115 M86 104 L92 115" stroke="#17102e" stroke-width="9" stroke-linecap="round"/><path d="M14 54 C4 84 22 110 60 110 S116 84 106 54Z" fill="#2a1a4a"/><ellipse cx="60" cy="54" rx="51" ry="16" fill="#4a3680"/><ellipse cx="60" cy="54" rx="42" ry="11" fill="#43b649"/><circle cx="38" cy="36" r="8" fill="#8fe388"/><circle cx="50" cy="16" r="5" fill="#8fe388"/><path d="M74 54 L98 8" stroke="#c98d4e" stroke-width="9" stroke-linecap="round"/>${mini('C', 46, 68, 30, { color: white })}`)],
+  say: ['Wake up!', art(`<circle cx="60" cy="60" r="52" fill="#34498f"/><path fill="#ffe27a" d="M34 18a17 17 0 1 0 14 22A14 14 0 0 1 34 18Z"/>${mini('S', 56, 40, 58)}<path d="M66 41 q5 5 10 0 M80 41 q5 5 10 0" fill="none" stroke="#2a1a4a" stroke-width="4" stroke-linecap="round"/><path d="M8 72 H34 a10 10 0 0 1 10 10 V88 a10 10 0 0 1 -10 10 H26 L14 110 V98 a10 10 0 0 1 -8 -10 V74Z" fill="#fff"/><path d="M14 85 v2 M22 80 v11 M30 83 v5" stroke="#ff5148" stroke-width="5" stroke-linecap="round"/>`)],
   sing: ['Sing the ABC', art(`${['#ff5148', '#ff8a1f', '#ffc61a', '#43b649', '#1599e0', '#8a55e8'].map((c, i) => `<rect x="${8 + i * 18}" y="${22 + i * 5}" width="15" height="${84 - i * 10}" rx="5" fill="${c}"/><circle cx="${15.5 + i * 18}" cy="${31 + i * 5}" r="2.6" fill="#fff"/>`).join('')}<path d="M66 34 L100 4" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="37" r="10" fill="#ff6cab"/>`)],
 };
 
@@ -50,7 +51,7 @@ export function homeHTML() {
       <div class="title" role="img" aria-label="Wobblets A B C">${['A', 'B', 'C'].map((c) => letterSVG(c, { face: true, feet: true })).join('')}</div>
       <button class="big-play" data-go="mix" aria-label="Surprise adventure"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M36 24 L78 50 L36 76Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/></svg></button>
     </header>
-    <nav>${Object.keys(PLACES).map((id) => `<button class="place" data-go="${id}" aria-label="${PLACES[id][0]}">${PLACES[id][1]}</button>`).join('')}</nav>
+    <nav class="${state.settings.mic ? 'more' : ''}">${Object.keys(PLACES).filter((id) => id !== 'say' || state.settings.mic).map((id) => `<button class="place" data-go="${id}" aria-label="${PLACES[id][0]}">${PLACES[id][1]}</button>`).join('')}</nav>
     <div class="garden">${bloomed.map((L) => letterSVG(L, { face: true, feet: true })).join('')}</div>
     <button id="grownups" aria-label="Grown-ups: press and hold"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="21"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M12 17 H36 M12 31 H36"/></g><circle cx="19" cy="17" r="5" fill="#fff"/><circle cx="30" cy="31" r="5" fill="#fff"/></svg></button>
   </div>`;

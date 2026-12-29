@@ -4,12 +4,14 @@ import { LETTERS } from './words.js';
 const KEY = 'wobblets.v1';
 
 /** Every way of learning that earns a petal on a letter's flower. */
-export const SKILLS = ['trace', 'sketch', 'pop', 'tree', 'fog', 'match', 'build', 'feed', 'hunt', 'train', 'maze', 'sling', 'pipes', 'potion'];
+const SKILLS = ['trace', 'sketch', 'pop', 'tree', 'fog', 'match', 'build', 'feed', 'hunt', 'train', 'maze', 'sling', 'pipes', 'potion'];
+/** The speaking game counts only where a grown-up has turned the microphone on. */
+export const skills = () => (state.settings.mic ? SKILLS.concat('say') : SKILLS);
 
 const fresh = () => ({
   petals: {}, // { A: { trace: 2, pop: 1 } }
   plays: {},  // { trace: 7 }
-  settings: { music: true, voice: true, sfx: true, letters: 'mix', all: false },
+  settings: { music: true, voice: true, sfx: true, letters: 'mix', all: false, mic: false },
 });
 
 function load() {
@@ -39,7 +41,7 @@ export function resetProgress() {
 }
 
 export const petalsOf = (L) => state.petals[L] || {};
-export const petalCount = (L) => SKILLS.filter((s) => petalsOf(L)[s]).length;
+export const petalCount = (L) => skills().filter((s) => petalsOf(L)[s]).length;
 
 export function award(L, skill) {
   const p = state.petals[L] || (state.petals[L] = {});

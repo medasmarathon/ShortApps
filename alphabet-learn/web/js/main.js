@@ -1,9 +1,10 @@
 import { SCENES } from './scenes.js';
 import { Stage, el, play, shower, burst, sizeFx, flowerSVG, pick, shuffle, sample } from './ui.js';
 import { letterSVG } from './wobblet.js';
-import { state, award, countPlay, pickLetter, remember, caseOf, petalCount, SKILLS } from './store.js';
+import { state, award, countPlay, pickLetter, remember, caseOf, petalCount, skills } from './store.js';
 import { unlock, resumeWanted, playMusic, stopMusic, sfx, setAwake } from './audio.js';
 import { say, hush, buzz, nameOf } from './voice.js';
+import { stopListening } from './listen.js';
 import { homeHTML } from './home.js';
 import { openParents, closeParents } from './parents.js';
 
@@ -22,16 +23,18 @@ import maze from './games/maze.js';
 import sling from './games/sling.js';
 import pipes from './games/pipes.js';
 import potion from './games/potion.js';
+import sayIt from './games/say.js';
 import sing from './games/sing.js';
 
 /*
- * A game is { tune, title, letters?(L), play(stage, ctx) → { hint?() } }.
+ * A game is { tune, title, letters?(L), play(stage, ctx) → { hint?(), again?(), busy?() } }.
+ * again: ask the question again, for a game that must know when it is being asked; busy: no hints now, please.
  * ctx: L      the letter being learned ("A")
  *      ch     how to write it this round ("A" or "a")
  *      ask(text, signHTML)   say the task and put a picture of it on the sign
  *      win(text, node?)      finish the round (free-play games never call it)
  */
-export const GAMES = { meet, trace, sketch, pop, tree, fog, match, build, feed, hunt, train, maze, sling, pipes, potion, sing };
+export const GAMES = { meet, trace, sketch, pop, tree, fog, match, build, feed, hunt, train, maze, sling, pipes, potion, say: sayIt, sing };
 
 const ROUNDS = 4;
 const $ = (id) => document.getElementById(id);
@@ -42,6 +45,7 @@ let session = null; // { id | 'mix', round, letter, queue }
 let lastTouch = Date.now();
 let hintTimer = 0;
 let cheerTimers = [];
+let resume = null; // for a game that has to pick itself up when the app comes back
 
 function setScene(name) {
   if (sceneNode.dataset.name === name) return;
@@ -52,6 +56,7 @@ function setScene(name) {
 }
 
 function clearStage() {
+  resume = null;
   clearInterval(hintTimer);
   cheerTimers.forEach(clearTimeout);
   cheerTimers = [];
@@ -73,7 +78,7 @@ function goHome() {
   root.innerHTML = homeHTML();
 
   // The place visited least gently waves, inviting variety.
-  const ids = Object.keys(GAMES);
+  const ids = Object.keys(GAMES).filter((id) => root.querySelector(`[data-go="${id}"]`));
   const least = Math.min(...ids.map((id) => state.plays[id] || 0));
   const inviting = pick(ids.filter((id) => (state.plays[id] || 0) === least));
   root.querySelector(`[data-go="${inviting}"]`).classList.add('inviting');
@@ -120,7 +125,7 @@ function startGame(id, letter) {
 /** The adventure: one letter, met in four different ways, then a flower party and a new letter. */
 function startMix() {
   const letter = pickLetter('mix');
-  const usable = SKILLS.filter((s) => !GAMES[s].letters || GAMES[s].letters(letter));
+  const usable = skills().filter((s) => !GAMES[s].letters || GAMES[s].letters(letter));
   const fresh = shuffle(usable).sort((a, b) => ((state.petals[letter] || {})[a] || 0) - ((state.petals[letter] || {})[b] || 0));
   session = { mix: true, round: 0, letter, queue: fresh.slice(0, ROUNDS) };
   nextRound();
@@ -147,7 +152,7 @@ function runRound(id, L) {
   sign.style.visibility = 'hidden';
   pips.innerHTML = game.free ? '' : Array.from({ length: ROUNDS }, (_, i) => `<i class="${i < session.round ? 'on' : ''}"></i>`).join('');
   session.now = { id, L };
-  playMusic(game.tune);
+  if (game.tune) playMusic(game.tune); else stopMusic();
 
   let asked = '';
   let over = false;
@@ -157,7 +162,7 @@ function runRound(id, L) {
     ask(text, html) {
       asked = text;
       if (html) { sign.innerHTML = html; sign.style.visibility = ''; play(sign, 'drop-in'); }
-      say(text);
+      if (text) say(text);
     },
     openGame: (gid, letter) => startGame(gid, letter),
     win(text) {
@@ -167,11 +172,13 @@ function runRound(id, L) {
       celebrate(L, id, text, isNew);
     },
   };
-  sign.onclick = () => { if (!over && asked) { say(asked); play(sign, 'nudge'); if (api && api.hint) api.hint(); } };
+  sign.onclick = () => { if (!over && api && api.again) { play(sign, 'nudge'); api.again(); return; } if (!over && asked) { say(asked); play(sign, 'nudge'); if (api && api.hint) api.hint(); } };
 
   const api = game.play(stage, ctx) || {};
+  resume = () => { if (!over && api.again) api.again(); };
   lastTouch = Date.now();
   hintTimer = setInterval(() => {
+    if (api.busy && api.busy()) lastTouch = Date.now();
     if (over || document.hidden || Date.now() - lastTouch < 8000) return;
     lastTouch = Date.now();
     if (asked) say(asked);
@@ -222,7 +229,7 @@ window.wobbletsBack = () => {
 };
 /** Called by Android when the app leaves or returns to the screen. */
 window.wobbletsAwake = (awake) => {
-  if (!awake) hush();
+  if (!awake) { hush(); stopListening(); } else if (resume) resume();
   setAwake(awake);
   lastTouch = Date.now();
 };

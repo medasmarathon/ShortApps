@@ -27,5 +27,6 @@ export const SCENES = {
   sling: { sky: '#8fd8ff', html: cloud(4, 40, 18, 46) + cloud(68, 48, 20, 58) + land('#ffe3a1', 34, DUNE) + land('#f6c667', 20, HILL_A) },
   pipes: { sky: '#ffe9a8', html: sun(80, -4) + land('#b98552', 30, HILL_B) + land('#8f5f36', 14, HILL_A) },
   potion: { sky: '#46307d', html: [[8, 26, 6, 0], [88, 30, 7, 2], [18, 52, 4, 1], [92, 62, 5, 0.5], [6, 74, 5, 1.6]].map((s) => star(...s)).join('') + land('#6a4bb0', 34, HILL_A) + land('#2f1f5c', 18, HILL_B) },
+  say: { sky: '#2c3f86', html: [[8, 22, 6, 0], [86, 26, 5, 2], [14, 48, 4, 1], [92, 56, 6, 0.5], [6, 70, 5, 1.6]].map((s) => star(...s)).join('') + land('#41579f', 38, HILL_A) + land('#22326e', 20, HILL_B) },
   sing: { sky: '#5b1a5e', html: '<div class="beam b1"></div><div class="beam b2"></div><div class="curtain left"></div><div class="curtain right"></div>' },
 };

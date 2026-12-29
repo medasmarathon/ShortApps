@@ -18,9 +18,10 @@ let failed = 0;
 const browser = await chromium.launch({ channel: 'msedge' }).catch(() => chromium.launch({ channel: 'chrome' }));
 const check = (ok, what) => { if (!ok) failed += 1; console.log(`${ok ? '  ok ' : 'FAIL '} ${what}`); };
 
-async function open(size, query, seed) {
+async function open(size, query, seed, phone) {
   const ctx = await browser.newContext({ viewport: size });
   if (seed) await ctx.addInitScript((s) => { if (!localStorage['wobblets.v1']) localStorage['wobblets.v1'] = s; }, JSON.stringify(seed));
+  if (phone) await ctx.addInitScript(phone);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${query}: ${e.stack}`));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${query}: ${r.status()} ${r.url()}`); });
@@ -31,10 +32,10 @@ async function open(size, query, seed) {
   return page;
 }
 
-const won = (page, L, id, before = 0) => page.waitForFunction(([l, g, n]) => {
+const won = (page, L, id, before = 0, timeout = 6000) => page.waitForFunction(([l, g, n]) => {
   const s = JSON.parse(localStorage['wobblets.v1'] || '{}');
   return s.petals && s.petals[l] && s.petals[l][g] > n;
-}, [L, id, before], { timeout: 6000 }).then(() => true, () => false);
+}, [L, id, before], { timeout }).then(() => true, () => false);
 
 const centre = (page, sel) => page.$$eval(sel, (ns) => ns.map((n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
 const things = (page) => page.$$eval('.thing', (ns) => ns.map((n) => ({ L: n.L, word: n.word, locked: !!n.locked, gone: !!n.gone, x: n.x, y: n.y, cls: n.className })));
@@ -307,6 +308,122 @@ if (wanted('sketch')) {
     check(await won(page, L, 'sketch'), `sketch ${L}: finishing it after a long pause wins, in spite of stray marks`);
     await page.context().close();
   }));
+}
+
+/** Stands in for the Android or iPhone code: speaks at once, and "hears" what the test puts in window.child. */
+function pretendPhone() {
+  const later = (ms, ...what) => setTimeout(() => window.wobbletsHear(...what), ms);
+  const log = window.log = { said: [], listens: 0, stops: 0, talkedOver: 0, open: false };
+  window.child = []; // one entry for each time we listen: a list of guesses, or a reason to end
+  let n = 0, talking = false;
+  window.WobbletsNative = {
+    speak(text) { log.said.push(text); if (log.open) log.talkedOver += 1; talking = true; const me = ++n; setTimeout(() => { if (me === n) { talking = false; window.wobbletsHear('quiet', true); } }, 250); },
+    hush() { n += 1; talking = false; },
+    tick() {},
+    canListen: () => true,
+    allowListening() { later(50, 'allowed', window.permission !== false); },
+    listen(word) {
+      log.listens += 1; log.word = word; log.open = true;
+      if (talking) log.talkedOver += 1;
+      const answer = window.child.length ? window.child.shift() : 'silence';
+      const end = (why) => setTimeout(() => { if (log.open) { log.open = false; window.wobbletsHear('end', why); } }, 260);
+      later(30, 'ready', true);
+      if (typeof answer === 'string') { end(answer); return; }
+      later(90, 'loud', 0.8); later(100, 'spoke', true);
+      setTimeout(() => { if (log.open) window.wobbletsHear('text', answer.map((x) => (x === '*' ? word : x))); }, 200);
+      end('done');
+    },
+    finishListening() {},
+    stopListening() { log.open = false; log.stops += 1; },
+  };
+}
+
+if (wanted('say')) {
+  const on = { petals: {}, settings: { letters: 'big', mic: true } };
+  const talk = (page, list) => page.evaluate((l) => { window.child = l; }, list);
+  const says = async (what, L, list, expect) => {
+    const page = await open(phone, `?game=say&letter=${L}`, on, pretendPhone);
+    await talk(page, list);
+    const ok = await won(page, L, 'say', 0, 16000);
+    const log = await page.evaluate(() => window.log);
+    check(ok && log.talkedOver === 0 && expect(log), `say: ${what} (${log.listens} listens${log.talkedOver ? ', TALKED OVER' : ''})`);
+    await page.context().close();
+  };
+  const bad = [];
+  for (let i = 0; i < ABC.length; i += 7) {
+    await Promise.all(ABC.slice(i, i + 7).map(async (L, k) => {
+      const page = await open([phone, wide, tiny, tablet][(i + k) % 4], `?game=say&letter=${L}`, on, pretendPhone);
+      await talk(page, [['*'], ['*']]);
+      if (!(await won(page, L, 'say', 0, 12000))) bad.push(L);
+      await page.context().close();
+    }));
+  }
+  check(!bad.length, `say: all 26 letters can be won ${bad.length ? `- stuck on ${bad.join(' ')}` : ''}`);
+  await Promise.all([
+    says('any third try counts, and nobody is told they are wrong', 'B', [['hello'], ['blah'], ['mommy'], ['*']], (l) => l.listens === 4 && !l.said.some((t) => /wrong|no,|oops/i.test(t))),
+    says('a silent child is encouraged, then helped', 'B', ['silence', 'silence', ['*'], ['*']], (l) => l.said.some((t) => /listening/.test(t)) && l.said.some((t) => /with me/.test(t))),
+    says('without a working recogniser the child just says it along', 'B', ['broken'], (l) => l.listens === 1),
+    says('nor without permission', 'B', ['blocked'], (l) => l.listens === 1),
+    (async () => { // nobody there: it stops listening by itself, and starts again with a tap
+      const page = await open(phone, '?game=say&letter=B', on, pretendPhone);
+      const rests = await page.waitForSelector('.mic-rest', { timeout: 12000 }).then(() => true, () => false);
+      const before = await page.evaluate(() => window.log.listens);
+      await page.waitForTimeout(3000);
+      const still = await page.evaluate(() => window.log.listens);
+      await talk(page, [['*'], ['*']]);
+      const m = (await centre(page, '.mic button'))[0];
+      await page.mouse.click(m.x, m.y);
+      check(rests && before === 3 && still === 3 && await won(page, 'B', 'say', 0, 12000), 'say: with nobody there the microphone goes off; a tap starts it again');
+      await page.context().close();
+    })(),
+    (async () => { // leaving in the middle of listening
+      const page = await open(phone, '?game=say&letter=B', on, pretendPhone);
+      await page.evaluate(() => { window.WobbletsNative.listen = () => { window.log.open = true; window.log.listens += 1; }; });
+      await page.waitForSelector('.mic-hear', { timeout: 8000 });
+      await page.evaluate(() => window.wobbletsAwake(false));
+      const away = await page.evaluate(() => window.log.open);
+      await page.evaluate(() => window.wobbletsAwake(true));
+      const back = await page.waitForFunction(() => window.log.open, null, { timeout: 5000 }).then(() => true, () => false);
+      await page.click('#homeBtn');
+      await page.waitForTimeout(600);
+      const n = await page.evaluate(() => [window.log.open, window.log.listens]);
+      await page.waitForTimeout(1500);
+      check(!away && back && !n[0] && await page.evaluate((k) => window.log.listens === k, n[1]), 'say: the microphone goes off when the app is hidden or the game is left');
+      await page.context().close();
+    })(),
+    (async () => { // the switch for grown-ups
+      const page = await open(phone, '', null, pretendPhone);
+      const places = () => page.$$eval('.place', (n) => n.length);
+      const enter = async () => { const g = (await centre(page, '#grownups'))[0]; await page.mouse.move(g.x, g.y); await page.mouse.down(); await page.waitForTimeout(2000); await page.mouse.up(); };
+      const first = await places();
+      await enter();
+      await page.evaluate(() => { window.permission = false; });
+      await page.click('[data-key=mic]'); await page.waitForTimeout(200);
+      const refused = await page.$eval('[data-key=mic]', (n) => n.checked);
+      await page.evaluate(() => { window.permission = true; });
+      await page.click('[data-key=mic]'); await page.waitForTimeout(200);
+      const allowed = await page.$eval('[data-key=mic]', (n) => n.checked);
+      await page.click('.done');
+      check(first === 16 && !refused && allowed && await places() === 17 && !!(await page.$('[data-go=say]')), 'say: the game appears only after a grown-up and the phone allow the microphone');
+      await page.context().close();
+    })(),
+  ]);
+  const r = await (async () => {
+    const page = await open(phone, '');
+    const out = await page.evaluate(async () => {
+      const { matches } = await import('/js/listen.js');
+      const { ALL_WORDS } = await import('/js/words.js');
+      const small = { cat: 'tat|cap|kitty|a cat', rabbit: 'wabbit|bunny', banana: 'nana|bananas|it is a banana', elephant: 'efant|elephants', fish: 'fis|fishy', tree: 'three|twee', lion: 'wion', ladybug: 'lady bug', star: 'tar', snake: 'nake', umbrella: 'umbwella|brella', yoyo: 'yo-yo', watermelon: 'water melon', robot: 'wobot', zero: '0' };
+      const chat = ['i dont know', 'mommy look', 'what is this', 'no', 'yes', 'hello', 'i want to play', 'daddy', 'go away', 'thank you', 'where is it'];
+      const missed = [], fooled = [];
+      Object.keys(small).forEach((w) => small[w].split('|').forEach((g) => { if (!matches([g], w)) missed.push(`${g} for ${w}`); }));
+      ALL_WORDS.forEach((w) => { if (!matches(['x y', w], w)) missed.push(w); chat.forEach((g) => { if (matches([g], w)) fooled.push(`${g} for ${w}`); }); });
+      return { missed, fooled };
+    });
+    await page.context().close();
+    return out;
+  })();
+  check(!r.missed.length && !r.fooled.length, `say: small voices are understood, chatter is not taken for an answer ${[...r.missed, ...r.fooled].join(', ')}`);
 }
 
 if (wanted('flow')) {

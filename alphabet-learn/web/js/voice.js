@@ -8,6 +8,7 @@ import { duck } from './audio.js';
 export const nameOf = (ch) => ch.toUpperCase();
 
 const native = () => window.WobbletsNative;
+let now = null; // the browser's current sentence; also keeps it from being thrown away while it is spoken
 
 function bestVoice() {
   const all = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
@@ -18,9 +19,25 @@ function bestVoice() {
     || all.filter((v) => !/^en[-_](AU|NZ)/i.test(v.lang))[0] || all[0] || null;
 }
 
+/** What the Android and iPhone code tells us, by kind: "quiet" when a sentence is over; the rest is in listen.js. */
+export const fromPhone = {};
+window.wobbletsHear = (kind, value) => { if (fromPhone[kind]) fromPhone[kind](value); };
+
+let after = null; // what to do when the sentence being said is over
+fromPhone.quiet = () => { if (after) after(); };
+
+/** Speak, then call fn. It is not called if something else is said, or silence is asked for, before the end. */
+export function sayThen(text, fn) {
+  const ms = say(text);
+  const mine = () => { if (after === mine) { after = null; setTimeout(fn, 200); } };
+  after = mine;
+  setTimeout(mine, state.settings.voice ? ms * 1.6 + 2500 : 600); // in case nobody tells us
+}
+
 /** Speak now, replacing whatever was being said. Returns the rough length in ms. */
 export function say(text) {
   const ms = 500 + text.length * 75;
+  after = null;
   if (!state.settings.voice) return 300;
   duck(ms / 1000);
   try {
@@ -34,6 +51,8 @@ export function say(text) {
       u.rate = 0.88;
       u.pitch = 1.2;
       window.speechSynthesis.cancel();
+      u.onend = () => { if (now === u) fromPhone.quiet(); };
+      now = u;
       window.speechSynthesis.speak(u);
     }
   } catch (e) { /* no voice on this device: the pictures still carry the game */ }
@@ -41,6 +60,7 @@ export function say(text) {
 }
 
 export function hush() {
+  after = null;
   try {
     if (native()) native().hush();
     else if (window.speechSynthesis) window.speechSynthesis.cancel();

@@ -1,7 +1,8 @@
 // Wobblets ABC for iPhone and iPad: a full-screen web view showing the web app bundled in www/, plus
-// what a web view cannot do by itself: speak, tick the haptic motor, and notice a shake.
+// what a web view cannot do by itself: speak, listen, tick the haptic motor, and notice a shake.
 #if __has_include(<UIKit/UIKit.h>)
 #import <AVFoundation/AVFoundation.h>
+#import <Speech/Speech.h>
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #include <dlfcn.h>
@@ -19,6 +20,11 @@ static NSString *const BRIDGE =
      "  window.WobbletsNative = {"
      "    speak: function (text) { send('speak', text); },"
      "    hush: function () { send('hush'); },"
+     "    canListen: function () { return true; },"
+     "    allowListening: function () { send('allow'); },"
+     "    listen: function (word) { send('listen', word); },"
+     "    finishListening: function () { send('finish'); },"
+     "    stopListening: function () { send('stop'); },"
      "    tick: function () { send('tick'); }"
      "  };"
      "})();";
@@ -40,12 +46,18 @@ static NSAttributedString *letters(NSString *text) {
     return marked;
 }
 
-@interface WobbletsShell : NSObject <WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate>
+@interface WobbletsShell : NSObject <WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate, AVSpeechSynthesizerDelegate>
+@property (nonatomic, weak) WKWebView *web;
 @end
 
 @implementation WobbletsShell {
     AVSpeechSynthesizer *_voice;
     UIImpactFeedbackGenerator *_haptic;
+    AVSpeechUtterance *_line; // the sentence being said
+    AVAudioEngine *_ears;
+    SFSpeechAudioBufferRecognitionRequest *_request;
+    SFSpeechRecognitionTask *_task;
+    BOOL _askApple; // this phone could not recognise speech by itself
 }
 
 - (instancetype)init {
@@ -53,6 +65,7 @@ static NSAttributedString *letters(NSString *text) {
         // "Ambient" lets voice and music play together and respects the mute switch, as games do.
         [[AVAudioSession sharedInstance] setCategory:@"AVAudioSessionCategoryAmbient" error:nil];
         _voice = [[AVSpeechSynthesizer alloc] init];
+        _voice.delegate = self;
         _haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     }
     return self;
@@ -87,13 +100,116 @@ static NSAttributedString *letters(NSString *text) {
         [_haptic impactOccurred];
         return;
     }
+    if ([what isEqualToString:@"allow"]) { [self allowListening]; return; }
+    if ([what isEqualToString:@"listen"]) { [self listenFor:call[1]]; return; }
+    if ([what isEqualToString:@"finish"]) { [_request endAudio]; return; }
+    if ([what isEqualToString:@"stop"]) { [self stopListening]; return; }
+    _line = nil;
     [_voice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     if (![what isEqualToString:@"speak"]) return;
     AVSpeechUtterance *line = [[AVSpeechUtterance alloc] initWithAttributedString:letters(call[1])];
     line.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"];
     line.rate = 0.42f; // 0.5 is normal talking speed
     line.pitchMultiplier = 1.2f;
+    _line = line;
     [_voice speakUtterance:line];
+}
+
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)voice didFinishSpeechUtterance:(AVSpeechUtterance *)line {
+    if (line == _line) [self tell:@"quiet" value:@YES];
+}
+
+/** Tells the web app something. May be called from any thread. */
+- (void)tell:(NSString *)kind value:(id)value {
+    NSData *json = [NSJSONSerialization dataWithJSONObject:@[kind, value] options:0 error:nil];
+    NSString *list = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    NSString *call = [NSString stringWithFormat:@"window.wobbletsHear && wobbletsHear.apply(null, %@)", list];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.web evaluateJavaScript:call completionHandler:nil];
+    });
+}
+
+// ---------------------------------------------------------------- listening, for the speaking game
+
+- (void)allowListening {
+    [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) {
+        if (status != SFSpeechRecognizerAuthorizationStatusAuthorized) { [self tell:@"allowed" value:@NO]; return; }
+        [[AVAudioSession sharedInstance] requestRecordPermission:^(BOOL yes) {
+            [self tell:@"allowed" value:yes ? @YES : @NO];
+        }];
+    }];
+}
+
+- (void)stopListening {
+    if (!_ears) return;
+    AVAudioEngine *ears = _ears;
+    SFSpeechRecognitionTask *task = _task;
+    _ears = nil; _request = nil; _task = nil; // first, so that its last words are ignored
+    [ears.inputNode removeTapOnBus:0];
+    [ears stop];
+    [task cancel];
+    [[AVAudioSession sharedInstance] setCategory:@"AVAudioSessionCategoryAmbient" error:nil];
+}
+
+- (void)endListening:(NSString *)why {
+    [self stopListening];
+    [self tell:@"end" value:why];
+}
+
+- (void)listenFor:(NSString *)word {
+    [self stopListening];
+    if ([SFSpeechRecognizer authorizationStatus] != SFSpeechRecognizerAuthorizationStatusAuthorized) { [self tell:@"end" value:@"blocked"]; return; }
+    SFSpeechRecognizer *recognizer = [[SFSpeechRecognizer alloc] initWithLocale:[NSLocale localeWithLocaleIdentifier:@"en-US"]];
+    AVAudioSession *audio = [AVAudioSession sharedInstance];
+    if (!recognizer.isAvailable || ![audio setCategory:@"AVAudioSessionCategoryPlayAndRecord" withOptions:AVAudioSessionCategoryOptionDefaultToSpeaker error:nil]
+        || ![audio setActive:YES error:nil]) {
+        [audio setCategory:@"AVAudioSessionCategoryAmbient" error:nil];
+        [self tell:@"end" value:@"broken"];
+        return;
+    }
+    _ears = [[AVAudioEngine alloc] init];
+    AVAudioInputNode *mic = _ears.inputNode;
+    AVAudioFormat *format = [mic outputFormatForBus:0];
+    if (format.sampleRate <= 0 || format.channelCount == 0) { [self endListening:@"broken"]; return; } // no microphone, or it is not allowed
+
+    SFSpeechAudioBufferRecognitionRequest *request = [[SFSpeechAudioBufferRecognitionRequest alloc] init];
+    BOOL alone = recognizer.supportsOnDeviceRecognition && !_askApple;
+    request.shouldReportPartialResults = YES;
+    request.requiresOnDeviceRecognition = alone;
+    request.contextualStrings = @[word];
+    _request = request;
+    __block BOOL spoke = NO;
+    [mic installTapOnBus:0 bufferSize:2048 format:format block:^(AVAudioPCMBuffer *sound, AVAudioTime *when) {
+        [request appendAudioPCMBuffer:sound];
+        if (!sound.floatChannelData) return;
+        float sum = 0;
+        unsigned count = sound.frameLength;
+        for (unsigned i = 0; i < count; i++) sum += sound.floatChannelData[0][i] * sound.floatChannelData[0][i];
+        float power = count ? sum / count : 0; // about 0.0001 for a quiet room, 0.01 for a clear voice
+        [self tell:@"loud" value:@(power > 0.01f ? 1.0f : power * 100)];
+        if (power > 0.002f && !spoke) { spoke = YES; [self tell:@"spoke" value:@YES]; }
+    }];
+    if (![_ears startAndReturnError:nil]) { [self endListening:@"broken"]; return; }
+    [self tell:@"ready" value:@YES];
+
+    _task = [recognizer recognitionTaskWithRequest:request resultHandler:^(SFSpeechRecognitionResult *result, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (request != self->_request) return;
+            if (result) {
+                NSMutableArray *guesses = [[NSMutableArray alloc] init];
+                for (NSUInteger i = 0; i < result.transcriptions.count; i++) {
+                    SFTranscription *guess = result.transcriptions[i];
+                    [guesses addObject:guess.formattedString];
+                }
+                [self tell:result.isFinal ? @"text" : @"maybe" value:guesses];
+                if (result.isFinal) [self endListening:@"done"];
+            } else if (error) {
+                BOOL silence = error.code == 1110 || error.code == 203; // "no speech detected"
+                if (!silence && alone) { self->_askApple = YES; [self listenFor:word]; return; }
+                [self endListening:silence ? @"silence" : @"broken"];
+            }
+        });
+    }];
 }
 
 /** iOS may drop the page to free memory; start again rather than stay blank. */
@@ -124,6 +240,7 @@ static NSAttributedString *letters(NSString *text) {
 
     WKWebView *web = [[WKWebView alloc] initWithFrame:UIScreen.mainScreen.bounds configuration:setup];
     web.navigationDelegate = _shell;
+    _shell.web = web;
     web.allowsLinkPreview = NO;
     web.opaque = NO; // no white flash while the page loads
     web.backgroundColor = [UIColor colorWithRed:0x7A / 255.0 green:0xD3 / 255.0 blue:1 alpha:1];
